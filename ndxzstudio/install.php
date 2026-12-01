@@ -28,6 +28,15 @@ class Installation
 	public function __construct()
 	{
 		require_once '../ndxzsite/config/options.php';
+
+		// an old site (0.7x) with 'https://' in its defaults.php: our own links and redirects need it too
+		// (config.php, where this is kept later, doesn't exist yet)
+		if (!defined('FORCE_HTTPS') && is_file('../ndxz-studio/defaults.php')
+			&& preg_match("/\\\$base\s*=\s*['\"]https:\/\//i", file_get_contents('../ndxz-studio/defaults.php')))
+		{
+			define('FORCE_HTTPS', true);
+		}
+
 		require_once 'defaults.php';
 		require_once 'common.php';
 		require_once './helper/entrance.php';
@@ -226,16 +235,16 @@ class Installation
 				$this->html .= "<div style='width: 250px; margin: 24px 0 12px 0;'><hr /></div>";
 			
 				$this->html .= "<label>" . $this->lang->word('database server') . "</label><br />\n";
-				$this->html .= "<input type='text' name='n_host' value='".$this->showPosted('n_host')."' maxlength='50' />\n";
+				$this->html .= "<input type='text' name='n_host' value='".$this->showPosted('n_host')."' maxlength='100' />\n";
 			
 				$this->html .= "<label>" . $this->lang->word('database name') . "</label><br />\n";
-				$this->html .= "<input type='text' name='n_name' value='".$this->showPosted('n_name')."' maxlength='50' />\n";
+				$this->html .= "<input type='text' name='n_name' value='".$this->showPosted('n_name')."' maxlength='64' />\n";
 			
 				$this->html .= "<label>" . $this->lang->word('database username') . "</label><br />\n";
-				$this->html .= "<input type='text' name='n_user' value='".$this->showPosted('n_user')."' maxlength='35' />\n";
+				$this->html .= "<input type='text' name='n_user' value='".$this->showPosted('n_user')."' maxlength='80' />\n";
 			
 				$this->html .= "<label>" . $this->lang->word('database password') . "</label><br />\n";
-				$this->html .= "<input type='text' name='n_pwd' value='".$this->showPosted('n_pwd')."' maxlength='35' />\n";
+				$this->html .= "<input type='text' name='n_pwd' value='".$this->showPosted('n_pwd')."' maxlength='255' />\n";
 			
 				$this->html .= "<label>" . $this->lang->word('database append') . "</label><br />\n";
 				$this->html .= "<input type='text' name='n_appnd' value='ndxzbt_' maxlength='20' />\n";
@@ -713,10 +722,10 @@ class Installation
 		{
 			if ($var == 'n_host')
 			{
-				return ($c['n_host'] == 'localhost') ? 'localhost' : $c['n_host'];
+				return htmlspecialchars($c['n_host'], ENT_QUOTES, 'UTF-8');
 			}
 			
-			return $c[$var];
+			return htmlspecialchars($c[$var], ENT_QUOTES, 'UTF-8');
 		}
 	}
 	
@@ -729,15 +738,34 @@ class Installation
 		$path = DIRNAME . '/ndxzsite/config';
 		$filename = $path . '/config.php';
 		
+		// the values are written inside single quotes, so \ and ' need a backslash
+		$q = function($v) { return addcslashes((string) $v, "\\'"); };
+
 		$somecontent = "<?php  if (!defined('SITE')) exit('No direct script access allowed');
 
-\$indx['db'] 		= '$c[n_name]';
-\$indx['user'] 		= '$c[n_user]';
-\$indx['pass'] 		= '$c[n_pwd]';
-\$indx['host'] 		= '$c[n_host]';
+\$indx['db'] 		= '" . $q($c['n_name']) . "';
+\$indx['user'] 		= '" . $q($c['n_user']) . "';
+\$indx['pass'] 		= '" . $q($c['n_pwd']) . "';
+\$indx['host'] 		= '" . $q($c['n_host']) . "';
 \$indx['sql']		= 'mysql';
 
-if (!defined('PX')) { define('PX', '$c[n_appnd]'); }";
+if (!defined('PX')) { define('PX', '" . $q($c['n_appnd']) . "'); }";
+
+		// an old site (0.7x) that used mod_rewrite keeps its links like /work/page/
+		// (options.php has the default, the constant can only be set once)
+		$old_defaults = (is_file(DIRNAME . '/ndxz-studio/defaults.php')) ? file_get_contents(DIRNAME . '/ndxz-studio/defaults.php') : '';
+
+		if (preg_match("/define\(\s*['\"]MODREWRITE['\"]\s*,\s*true\s*\)/i", $old_defaults))
+		{
+			$somecontent .= "\nif (!defined('MODREWRITE')) { define('MODREWRITE', true); }";
+		}
+
+		// and one that had 'https://' written into its defaults.php (the original has http) keeps https
+		// also when PHP does not see it (see ndxzstudio/defaults.php)
+		if (preg_match("/\\\$base\s*=\s*['\"]https:\/\//i", $old_defaults))
+		{
+			$somecontent .= "\nif (!defined('FORCE_HTTPS')) { define('FORCE_HTTPS', true); }";
+		}
 
 		if (is_writable($path)) 
 		{
@@ -847,19 +875,19 @@ if (!defined('PX')) { define('PX', '$c[n_appnd]'); }";
 		$html .= "<div style='width: 250px; margin: 24px 0 12px 0;'><hr /></div>";
 
 		$html .= "<label>" . $this->lang->word('database server') . "</label><br />\n";
-		$html .= "<input type='text' name='n_host' value='".$indx['host']."' maxlength='50' />\n";
+		$html .= "<input type='text' name='n_host' value='".htmlspecialchars($indx['host'], ENT_QUOTES, 'UTF-8')."' maxlength='100' />\n";
 
 		$html .= "<label>" . $this->lang->word('database name') . "</label><br />\n";
-		$html .= "<input type='text' name='n_name' value='".$indx['db']."' maxlength='50' />\n";
+		$html .= "<input type='text' name='n_name' value='".htmlspecialchars($indx['db'], ENT_QUOTES, 'UTF-8')."' maxlength='64' />\n";
 
 		$html .= "<label>" . $this->lang->word('database username') . "</label><br />\n";
-		$html .= "<input type='text' name='n_user' value='".$indx['user']."' maxlength='35' />\n";
+		$html .= "<input type='text' name='n_user' value='".htmlspecialchars($indx['user'], ENT_QUOTES, 'UTF-8')."' maxlength='80' />\n";
 
 		$html .= "<label>" . $this->lang->word('database password') . "</label><br />\n";
-		$html .= "<input type='password' name='n_pwd' value='".$indx['pass']."' maxlength='35' />\n";
+		$html .= "<input type='password' name='n_pwd' value='".htmlspecialchars($indx['pass'], ENT_QUOTES, 'UTF-8')."' maxlength='255' />\n";
 
 		$html .= "<label>" . $this->lang->word('database append') . "</label><br />\n";
-		$html .= "<input type='text' name='n_appnd' value='$prefix' maxlength='20' />\n";
+		$html .= "<input type='text' name='n_appnd' value='".htmlspecialchars($prefix, ENT_QUOTES, 'UTF-8')."' maxlength='20' />\n";
 
 		$html .= "<input type='submit' name='n_submit' value='" . $this->lang->word('submit') . "' maxlength='50' /><br />\n";
 
@@ -878,11 +906,12 @@ if (!defined('PX')) { define('PX', '$c[n_appnd]'); }";
 		{
 			// check the vars...clean...
 			$c['n_host']	= getPOST('n_host', '', 'connect', 100);
-			$c['n_name']	= getPOST('n_name', '', 'connect', 65);
-			$c['n_user']	= getPOST('n_user', '', 'connect', 32);
-			$c['n_pwd']		= getPOST('n_pwd', '', 'connect', 32);
+			$c['n_name']	= getPOST('n_name', '', 'connect', 64);
+			$c['n_user']	= getPOST('n_user', '', 'connect', 80);
+			$c['n_pwd']		= getPOST('n_pwd', '', 'connect', 255);
 			$c['n_site']	= getPOST('n_site', '', 'none', 35);
-			$c['n_appnd']	= getPOST('n_appnd', '', 'none', 20);
+			// the prefix ends up in table names and in config.php
+			$c['n_appnd']	= preg_replace('/[^A-Za-z0-9_]/', '', getPOST('n_appnd', '', 'none', 20));
 		
 			// these need to be inserted into the database...
 			$c['n_fname']	= getPOST('n_fname', '', 'none', 35);
@@ -960,16 +989,16 @@ if (!defined('PX')) { define('PX', '$c[n_appnd]'); }";
 		$search = array('<%', '%>', '<plug:');
 		$replace = array('{{', '}}', '<plugin:');
 
-		if ($objects_prefs['obj_itop'] != '') { $settings['obj_itop'] = str_replace($search, $replace, $objects_prefs['obj_itop']); }
-		if ($objects_prefs['obj_ibot'] != '')
-		{
-			$settings['obj_ibot'] = str_replace($search, $replace, $objects_prefs['obj_ibot']);
+		// copy both texts as they were, also when they are empty (the installer's own texts would show up otherwise)
+		$settings['obj_itop'] = str_replace($search, $replace, (string) $objects_prefs['obj_itop']);
+		$settings['obj_ibot'] = str_replace($search, $replace, (string) $objects_prefs['obj_ibot']);
 
-			// the old versions added the 'Built with Indexhibit' link themselves, now it is part of this text
-			if (stripos($settings['obj_ibot'], 'indexhibit.org') === false)
-			{
-				$settings['obj_ibot'] .= "\n<p><a href=\"http://www.indexhibit.org/\">Built with Indexhibit</a></p>";
-			}
+		// only the built in 'eatock' template added the 'Built with Indexhibit' link itself, now it is part of
+		// this text. Templates of your own had their own link or none, we leave those as they were.
+		if ((isset($objects_prefs['obj_theme']) && ($objects_prefs['obj_theme'] == 'eatock')) 
+			&& (stripos($settings['obj_ibot'], 'indexhibit.org') === false))
+		{
+			$settings['obj_ibot'] .= "\n<p><a href=\"http://www.indexhibit.org/\">Built with Indexhibit</a></p>";
 		}
 
 		// 1 = chronological index (only used by the 'legacy_index' plugin)
@@ -1023,6 +1052,9 @@ if (!defined('PX')) { define('PX', '$c[n_appnd]'); }";
 			{
 				// exceptions
 				$object['object'] = 'exhibits';
+
+				// the plugin and variable tags in the text of the page
+				$object['content'] = preg_replace('/<%(\w+)%>/', '{{$1}}', str_replace('<plug:', '<plugin:', $object['content']));
 				// the old formats always showed the image titles and captions (apart from
 				// these two), the new ones only do when 'titling' is switched on
 				$object['titling'] = (in_array($object['format'], array('grow_no_title', 'no_thumbs_no_captions'))) ? 0 : 1;
@@ -1063,21 +1095,36 @@ if (!defined('PX')) { define('PX', '$c[n_appnd]'); }";
 	* Copies the visitor statistics of the old site (0.7x ndxz_stats). Not critical,
 	* the old table is left alone.
 	*
+	* 2.x keeps the raw hits of the last two months only, older months are monthly totals
+	* in stats_storage (the Statistics page deletes the raw hits of anything older). So we
+	* make the totals for every month and copy the raw hits of the recent months.
+	*
 	* @param string $old_prefix
 	* @return void
 	*/
 	function import_stats($old_prefix)
 	{
 		$this->db->query("TRUNCATE TABLE ".PX."stats");
+		$this->db->query("TRUNCATE TABLE ".PX."stats_storage");
 
-		// old rows can have empty dates
-		$ok = $this->db->query("INSERT INTO ".PX."stats
+		// same cut off as the Statistics page, see recent_stats() in module/system/stats.php
+		$start_month = date('Y-m-d', mktime(0, 0, 0, (int) date('n') - 2, (int) date('j'), (int) date('Y')));
+
+		// one pass over the table, rows without a date can't be placed in a month
+		$ok = $this->db->query("INSERT INTO ".PX."stats_storage (stor_date, stor_hits, stor_unique, stor_referrer)
+			SELECT DATE_FORMAT(hit_time, '%Y-%m'), COUNT(*), COUNT(DISTINCT hit_addr),
+			COUNT(DISTINCT IF(hit_referrer <> '', hit_referrer, NULL))
+			FROM {$old_prefix}stats
+			WHERE hit_time >= '1970-01-01'
+			GROUP BY DATE_FORMAT(hit_time, '%Y-%m')");
+
+		$ok = $ok && $this->db->query("INSERT INTO ".PX."stats
 			(hit_id, hit_addr, hit_country, hit_lang, hit_domain, hit_referrer, hit_page, hit_agent,
 			hit_keyword, hit_os, hit_browser, hit_time, hit_month, hit_day)
 			SELECT hit_id, hit_addr, hit_country, hit_lang, hit_domain, hit_referrer, hit_page, hit_agent,
-			hit_keyword, hit_os, hit_browser, hit_time,
-			COALESCE(DATE_FORMAT(hit_time, '%Y-%m'), ''), COALESCE(DATE(hit_time), '1970-01-01')
-			FROM {$old_prefix}stats");
+			hit_keyword, hit_os, hit_browser, hit_time, DATE_FORMAT(hit_time, '%Y-%m'), DATE(hit_time)
+			FROM {$old_prefix}stats
+			WHERE hit_time >= '1970-01-01' AND DATE_FORMAT(hit_time, '%Y-%m') > '$start_month'");
 
 		if (!$ok) $this->notes[] = "The visitor statistics of the old site could not be copied (" . mysqli_error($this->db->link) . "). They are still in the table {$old_prefix}stats.";
 	}
@@ -1146,16 +1193,15 @@ if (!defined('PX')) { define('PX', '$c[n_appnd]'); }";
 				$final_path = $PUB->urlStrip($clean['sec_path'] . '/');
 				$final_path = ($final_path == '/root/') ? '/' : $final_path; 
 			
-				// unpublish section sections
-				$this->db->updateArray(PX.'objects', array('status' => '0'), "url = '$final_path' AND status = '1'");
-			
 				// need to create the actual page too
+				// (unpublished: the old site had no such page, /section/ was not found. A page of the old
+				// site that has that url stays as it is. The section title is just text in the menu then.)
 				$page['object'] = 'exhibits';
 				$page['title'] = $section['sec_desc'];
 				$page['udate'] = $now;
 				$page['pdate'] = $now;
 				$page['creator'] = 1;
-				$page['status'] = 1;
+				$page['status'] = 0;
 				$page['url'] = $final_path;
 				$page['section_top'] = 1;
 				$page['obj_ref_id'] = $section['secid'];

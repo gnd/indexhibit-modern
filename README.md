@@ -74,9 +74,19 @@ old site into new tables instead, and leaves the old tables alone.
 What is imported: pages with their text, order, year, published and hidden
 state, sections, images and captions (the files stay where they are), site name,
 the header and footer text and the visitor statistics. The old
-`<%variable%>` and `<plug:name />` tags are converted. Image titles and captions
-are shown as before (the "titling" option is switched on, except for
-`grow_no_title` and `no_thumbs_no_captions`).
+`<%variable%>` and `<plug:name />` tags are converted, also those in the text of
+a page. Image titles and captions are shown as before (the "titling" option is
+switched on, except for `grow_no_title` and `no_thumbs_no_captions`).
+
+The statistics are kept the way 2.x keeps them: a total for every month, and the
+single hits of the last two months. The single hits of older months are not
+copied, the old table (`ndxz_stats`) still has them. The Statistics page deletes
+single hits that are older than two months, after adding them to the monthly
+totals.
+
+The footer text is copied as it was. Only for the built-in `eatock` theme, which
+added a "Built with Indexhibit" link by itself, that link is added to it. If you
+use a theme of your own, put such a link in it, if you want one.
 
 The formats `grow` and `grow_no_title` become Visual Index,
 `no_thumbs_w_captions` and `no_thumbs_no_captions` become No Thumbs, `slideshow`,
@@ -84,10 +94,18 @@ The formats `grow` and `grow_no_title` become Visual Index,
 (`backgrounded`, `deux_column`) are shown as Visual Index.
 
 Links in the old style (`/index.php?/work/page/`) keep working, so bookmarks
-and search engine results are not lost. The site's own links now look like
-`/index.php/work/page/`. If your web server rewrites URLs (the `.htaccess` in
-this package or the nginx rules in [WEBSERVER.md](WEBSERVER.md)), set
-`MODREWRITE` to `true` in `ndxzsite/config/options.php` to get `/work/page/`.
+and search engine results are not lost.
+
+A site that used `MODREWRITE` (`/work/page/` links) keeps its links: the installer
+sets `MODREWRITE` in `ndxzsite/config/config.php`, so the web server has to keep
+rewriting URLs (the `.htaccess` of the old site is the same as the `htaccess` in
+this package, or see the nginx rules in [WEBSERVER.md](WEBSERVER.md)). Without it,
+the site's links look like `/index.php/work/page/`; you can switch it on later with
+`MODREWRITE` in `ndxzsite/config/options.php`.
+
+If the old `ndxz-studio/defaults.php` had `https://` written into it (many sites
+behind a proxy do), the installer sets `FORCE_HTTPS` in the same file, so the
+links keep using `https://` even when PHP can't see that the visitor does.
 
 ### Your theme
 

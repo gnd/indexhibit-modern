@@ -26,9 +26,12 @@ define('DIRNAME', str_replace(BASENAME, '', $adjust));
 
 // let's make our root path
 $self = '';
-$protocol   = (empty($_SERVER['HTTPS'])) ? 'http' : 'https';
+// FORCE_HTTPS (set in ndxzsite/config/config.php) is for sites behind something that ends the
+// TLS connection (proxy, load balancer), where PHP does not see that the visitor uses https
+$force_https = (defined('FORCE_HTTPS') && FORCE_HTTPS);
+$protocol   = (empty($_SERVER['HTTPS']) && !$force_https) ? 'http' : 'https';
 $servername = $_SERVER['SERVER_NAME'];
-$serverport = ($_SERVER['SERVER_PORT'] == '80') ? '' : ':' . $_SERVER['SERVER_PORT'];
+$serverport = (($_SERVER['SERVER_PORT'] == '80') || $force_https) ? '' : ':' . $_SERVER['SERVER_PORT'];
 
 $path = dirname($_SERVER["SCRIPT_NAME"]);
 $path = str_replace('/ndxzstudio', '', $path);

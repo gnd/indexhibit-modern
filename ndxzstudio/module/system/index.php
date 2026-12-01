@@ -4642,7 +4642,8 @@ var ide = '$go[id]';";
 		$clean['obj_itop'] = $processor->process('obj_itop',array('nophp'));
 		$clean['obj_ibot'] = $processor->process('obj_ibot',array('nophp'));
 		$clean['obj_theme']	= $processor->process('obj_theme', array('notags'));
-		$clean['obj_org']	= $processor->process('obj_org', array('notags'));
+		// the form has no such field, but an imported 0.7x menu (plugin 'legacy_index') uses it
+		if (isset($_POST['obj_org'])) $clean['obj_org']	= $processor->process('obj_org', array('notags'));
 
 		// process the text...
 		$this->lib_class('editor');

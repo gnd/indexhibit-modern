@@ -4,6 +4,10 @@ function recent_stats()
 {
 	$OBJ =& get_instance();
 
+	// months that are older than that and were never archived (nobody opened this page for a while)
+	// have to be archived first, the hits of those months are deleted at the end
+	process_stats();
+
 	// anything older than the past 30 days
 	$today = convertToStamp(getNow());
 	$day = substr($today,6,2);
@@ -64,8 +68,16 @@ function process_stats()
 			$clean['stor_unique'] = $OBJ->db->getCount("SELECT count(DISTINCT hit_addr) FROM ".PX."stats WHERE hit_month LIKE '$m[hit_month]%'");
 			$clean['stor_referrer'] = $OBJ->db->getCount("SELECT count(DISTINCT hit_referrer) FROM ".PX."stats WHERE hit_month LIKE '$m[hit_month]%' AND hit_referrer != ''");
 		
-			// let's insert them now
-			$OBJ->db->insertArray(PX.'stats_storage', $clean);
+			// a month can be archived already, we never replace it with a smaller number
+			$archived = $OBJ->db->getCount("SELECT max(stor_hits) FROM ".PX."stats_storage WHERE stor_date = '$m[hit_month]'");
+
+			if ($archived <= $clean['stor_hits'])
+			{
+				$OBJ->db->deleteArray(PX.'stats_storage', "stor_date = '$m[hit_month]'");
+
+				// let's insert them now
+				$OBJ->db->insertArray(PX.'stats_storage', $clean);
+			}
 		}
 		
 		// delete the archived
