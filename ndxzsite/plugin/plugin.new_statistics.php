@@ -152,6 +152,15 @@ class New_statistics
 	
 		$stat = $this->stat_doStats();
 		
+		// only pages that exist: a made up address is not a hit (or the table would grow
+		// with whatever a visitor requests)
+		if (http_response_code() == 404) return;
+		
+		// the page is counted under its own address, not under the one that was requested
+		$stat['uri'] = (!empty($OBJ->vars->exhibit['url'])) ? 
+			htmlspecialchars((string) $OBJ->vars->exhibit['url']) : substr(strtok($stat['uri'], '?'), 0, 255);
+		$stat['ref'] = substr((string) $stat['ref'], 0, 255);
+		
 		// ignore ip's listed in the config file
 		if ($this->stat_ignore_hit($stat['ip']) == true) return;
 		
@@ -200,6 +209,7 @@ class New_statistics
 		if ($url == '') return;
 		
 		$OBJ =& get_instance();
+		$raw = $url;
 		$url = $OBJ->db->escape($url);
 		
 		// check if it exists
@@ -212,8 +222,8 @@ class New_statistics
 		}
 		else
 		{
-			// first time - add the record
-			$OBJ->db->insertArray(PX . 'stats_exhibits', array('stor_url' => $url, 'stor_count' => 1));
+			// first time - add the record (insertArray escapes the value itself)
+			$OBJ->db->insertArray(PX . 'stats_exhibits', array('stor_url' => $raw, 'stor_count' => 1));
 		}
 		
 		return;

@@ -19,7 +19,8 @@ class Jxs_slideshow
 	
 		$rs = $OBJ->db->fetchRecord("SELECT * FROM ".PX."objects, ".PX."media 
 			WHERE media_id = '$media_id' 
-			AND media_ref_id = id");
+			AND media_ref_id = id 
+		AND status = '1' AND pwd = '' AND section_id NOT IN (SELECT secid FROM ".PX."sections WHERE sec_pwd != '')");
 	
 		$caption = ($rs['media_title'] == '') ? '' : "<div class='title'>" . $rs['media_title'] . "</div>";
 		$caption .= ($rs['media_caption'] == '') ? '' : "<div class='caption'>" . $rs['media_caption'] . "</div>";

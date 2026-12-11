@@ -1,4 +1,12 @@
 var current_position = 0;
+
+// the images are on this site: the address in front of their paths is the one of the page (or the
+// value of bgbase when a page sets it, for a site in a folder)
+function bg_base()
+{
+	return (typeof bgbase !== 'undefined') ? bgbase : '';
+}
+
 var previous_position = 0;
 
 function bg_img_resize() 
@@ -72,10 +80,10 @@ function next()
 	image.onload = function() 
 	{
 		$('#theloader').remove();
-		$('#random-background').html("<img src='http://www.indexhibit.dev" + next_image + "' width='" + this.width + "' height='" + this.height + "' />");
+		$('#random-background').html("<img src='" + bg_base() + next_image + "' width='" + this.width + "' height='" + this.height + "' />");
 		bg_img_resize();
 	};
-	image.src = 'http://www.indexhibit.dev' + next_image;
+	image.src = bg_base() + next_image;
 }
 
 

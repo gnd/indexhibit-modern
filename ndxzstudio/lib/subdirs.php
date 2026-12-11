@@ -40,7 +40,7 @@ class Subdirs
 		
 		// get the current subdirs
 		//$subs = $OBJ->db->fetchRecord("SELECT sec_subs FROM ".PX."sections WHERE secid='$this->secid'");
-		//$subs = unserialize($subs['sec_subs']);
+		//$subs = unserialize($subs['sec_subs'], array('allowed_classes' => false));
 		
 
 		$OBJ->db->deleteArray(PX.'subsections', "sub_id='" . $OBJ->subdirs->del_dir . "'");
@@ -68,7 +68,7 @@ class Subdirs
 		$OBJ =& get_instance();
 
 		$subs = $this->section;
-		$subs = unserialize($subs['sec_subs']);
+		$subs = unserialize($subs['sec_subs'], array('allowed_classes' => false));
 
 		$tmp = array();
 		

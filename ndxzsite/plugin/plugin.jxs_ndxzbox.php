@@ -22,7 +22,8 @@ class Jxs_ndxzbox
 
 		$this->rs = $OBJ->db->fetchRecord("SELECT * FROM ".PX."objects, ".PX."media 
 			WHERE media_id = '$media_id' 
-			AND media_ref_id = id");
+			AND media_ref_id = id 
+		AND status = '1' AND pwd = '' AND section_id NOT IN (SELECT secid FROM ".PX."sections WHERE sec_pwd != '')");
 			
 		//sleep(1);
 

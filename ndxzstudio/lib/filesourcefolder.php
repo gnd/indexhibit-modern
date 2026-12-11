@@ -33,7 +33,7 @@ class FilesourceFolder
 			FROM ".PX."media 
 			WHERE media_ref_id = '$id'
 			AND media_obj_type = 'exhibit' 
-			AND media_dir = '$rs[media_info]'
+			AND media_dir = " . $OBJ->db->escape($rs['media_info']) . "
 			ORDER BY media_order ASC, media_id ASC");
 			
 		if ($imgs)
@@ -118,14 +118,14 @@ class FilesourceFolder
 			ORDER BY media_order ASC, media_id ASC");
 
 		// set the width of the popup...deals with tags
-		$site_vars = unserialize($OBJ->access->settings['site_vars']);
+		$site_vars = unserialize($OBJ->access->settings['site_vars'], array('allowed_classes' => false));
 		$width = ($site_vars['site_tags'] == 1) ? 800 : 450;
 
 		if ($imgs)
 		{
 			foreach ($imgs as $img)
 			{
-				$add = (!in_array($img['media_mime'], $medias)) ? "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-$img[media_mime]'>$img[media_mime]</div>" : "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-$img[media_mime]'>$img[media_mime]</div>";
+				$add = (!in_array($img['media_mime'], $medias)) ? "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-" . ndxz_esc($img['media_mime']) . "'>" . ndxz_esc($img['media_mime']) . "</div>" : "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-" . ndxz_esc($img['media_mime']) . "'>" . ndxz_esc($img['media_mime']) . "</div>";
 
 				if (!in_array($img['media_mime'], $default['images']))
 				{
@@ -136,12 +136,12 @@ class FilesourceFolder
 					$thumb = BASEURL . '/files/' . $rs['media_info'] . '/sys-' . $img['media_ref_id'] . '_' . $img['media_file'];
 				}
 
-				//$view = "<a href='?a=system&amp;q=view&amp;id=$img[media_id]' rel=\"shadowbox;player=iframe;height=400;width=800\" style='color: #999;'>".$OBJ->lang->word('view')."</a> ";
+				//$view = "<a href='?a=system&amp;q=view&amp;id=" . (int) $img['media_id'] . "' rel=\"shadowbox;player=iframe;height=400;width=800\" style='color: #999;'>".$OBJ->lang->word('view')."</a> ";
 
 				// need to make this a class
 				$active = ($img['media_hide'] == 1) ? " style='border: 1px solid #f00;'" : " style='border: 1px solid #fff;'";
 
-				$body .= "<li class='box' id='box$img[media_id]' style='position: relative;' title='$img[media_file]'><span class='drag-img'><img src='$thumb' title='" . strip_tags($img[media_title]) . "'{$active} /></span>$add<br /><a href='#' onclick=\"deleteImage($img[media_id], '$img[media_file]'); return false;\" style='color: #999;'><img src='asset/img/img-delete.gif' title='".$OBJ->lang->word('delete')."' style='width: 11px; height: 11px;' /></a> <a href='?a=system&amp;q=img&amp;id=$img[media_id]' rel=\"shadowbox;player=iframe;height=400;width=$width\" style='color: #999;'><img src='asset/img/img-edit.gif' title='".$OBJ->lang->word('edit')."' style='width: 11px; height: 11px;' /></a></li>\n\n";
+				$body .= "<li class='box' id='box" . (int) $img['media_id'] . "' style='position: relative;' title='" . ndxz_esc($img['media_file']) . "'><span class='drag-img'><img src='" . ndxz_esc($thumb) . "' title='" . ndxz_esc($img['media_title']) . "'{$active} /></span>$add<br /><a href='#' onclick=\"deleteImage(" . (int) $img['media_id'] . ", " . ndxz_js($img['media_file']) . "); return false;\" style='color: #999;'><img src='asset/img/img-delete.gif' title='".$OBJ->lang->word('delete')."' style='width: 11px; height: 11px;' /></a> <a href='?a=system&amp;q=img&amp;id=" . (int) $img['media_id'] . "' rel=\"shadowbox;player=iframe;height=400;width=$width\" style='color: #999;'><img src='asset/img/img-edit.gif' title='".$OBJ->lang->word('edit')."' style='width: 11px; height: 11px;' /></a></li>\n\n";
 			}
 		}
 		else

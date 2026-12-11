@@ -32,26 +32,68 @@ class Cache
 
 	public function show_cached()
 	{
-		if (file_exists($this->uri)) include $this->uri;
+		// the page is sent as it is: a cached file is never run as PHP
+		if (is_file($this->uri)) readfile($this->uri);
 	}
+
+	// a password (of the site, of a section or of a page) is in use: then a page of the
+	// cache could be shown to somebody who has not entered it
+	public function protection_in_use()
+	{
+		$OBJ =& get_instance();
+		
+		if (isset($this->in_use)) return $this->in_use;
+		
+		$this->in_use = false;
+		
+		// the password of the whole site
+		if ($OBJ->hook->registered_hook('site_protect') && !empty($OBJ->hook->options['site_password']['password']))
+		{
+			$this->in_use = true;
+			return true;
+		}
+		
+		$rs = $OBJ->db->fetchRecord("SELECT id FROM ".PX."objects WHERE pwd != '' LIMIT 1");
+		if ($rs) $this->in_use = true;
+		
+		if (!$this->in_use)
+		{
+			$rs = $OBJ->db->fetchRecord("SELECT secid FROM ".PX."sections WHERE sec_pwd != '' LIMIT 1");
+			if ($rs) $this->in_use = true;
+		}
+		
+		return $this->in_use;
+	}
+	
+	public $in_use;
 
 	public function check_cached($uri='')
 	{
 		// REVIEW LATER
 		// check for inputs - no caching if they exist
-		if ((!empty($_GET)) || (!empty($_POST))) $this->defaults['caching'] = false;
+		// (the cache is by the path only: a request with a query or a post is never from it)
+		if ((!empty($_GET)) || (!empty($_POST)))
+		{
+			$this->defaults['caching'] = false;
+			$this->cached = false;
+			return;
+		}
 
 		///if ($this->defaults['caching'] != true) return false;
 		
 		// what about mobile - prefix file name
 		$prefix = $this->if_mobile();
 
-		$this->uri = DIRNAME . '/ndxzsite/cache/' . md5($prefix . $uri) . '.php';
+		$this->uri = DIRNAME . '/ndxzsite/cache/' . md5($prefix . $uri) . '.html';
 		
 		// if cached 'true'
 		if ($this->page_cached($this->uri) == true)
 		{
 			$this->cached = ($this->cache_age() < date("Y-m-d H:i:s", filemtime($this->uri))) ? true : false;
+			
+			// not when there are passwords: the site password and the passwords of the
+			// pages are checked after this
+			if ($this->cached && $this->protection_in_use()) $this->cached = false;
 		}
 		else
 		{
@@ -80,6 +122,10 @@ class Cache
 		// if there is no content don't do it
 		if ($content == '') return;
 		if ($allowed == false) return;
+		if ((!empty($_GET)) || (!empty($_POST))) return;
+		
+		// a page that was made for somebody who entered a password is not for everybody
+		if ($this->protection_in_use()) return;
 		
 		// what about mobile - prefix file name
 		$prefix = $this->if_mobile();
@@ -87,7 +133,7 @@ class Cache
 		// do not cache is page is protected
 		if ($OBJ->page->protected == false)
 		{
-			$filename = md5($prefix . $url) . '.php';
+			$filename = md5($prefix . $url) . '.html';
 
 			if (!$handle = fopen(DIRNAME . '/ndxzsite/cache/' . $filename, 'w+')) 
 			{
@@ -114,8 +160,11 @@ class Cache
 	
 	public function delete_cached($url)
 	{
-		if (file_exists(DIRNAME . '/ndxzsite/cache/' . md5($url) . '.php'))
-			@unlink(DIRNAME . '/ndxzsite/cache/' . md5($url) . '.php');
+		foreach (array('', 'mobile') as $prefix)
+		{
+			if (file_exists(DIRNAME . '/ndxzsite/cache/' . md5($prefix . $url) . '.html'))
+				@unlink(DIRNAME . '/ndxzsite/cache/' . md5($prefix . $url) . '.html');
+		}
 
 		return;
 	}

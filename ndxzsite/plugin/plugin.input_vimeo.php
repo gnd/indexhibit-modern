@@ -102,21 +102,37 @@ class input_vimeo
 					// clean tmp value
 					$tmp = str_replace('video/', '', $tmp);
 
+					// a vimeo video is a number: it ends up in a file name and in an address
+					if (!preg_match('/^[0-9]{1,20}$/', (string) $tmp)) continue;
+
 					// automake the thumbnail
-					//$test 				= explode('.', $tmp . '.vimeo');
-					//$thetype 				= array_pop($test);
 					$clean['media_thumb'] 	= $tmp . '.jpg';
 
 					// let's hope vimeo doesn't shut this route down
-					$data = json_decode( file_get_contents( 'http://vimeo.com/api/oembed.json?url=https://player.vimeo.com/video/' . $tmp ), true );
+					$ctx = stream_context_create(array('http' => array('timeout' => 10, 'follow_location' => 0)));
+					$data = json_decode( (string) @file_get_contents( 'https://vimeo.com/api/oembed.json?url=' . rawurlencode('https://player.vimeo.com/video/' . $tmp), false, $ctx ), true );
 
-					$ch = curl_init ($data['thumbnail_url']);
-					curl_setopt($ch, CURLOPT_HEADER, 0);
-					curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-					$rawdata = curl_exec ($ch);
-					$fp = fopen(DIRNAME . "/files/gimgs/" . $clean['media_thumb'], 'w');
-					fwrite($fp, $rawdata);
-					fclose($fp);
+					// the picture is only fetched from the servers of vimeo, over https, and only
+					// saved when it really is a picture
+					$thumb_url = (is_array($data) && isset($data['thumbnail_url'])) ? (string) $data['thumbnail_url'] : '';
+					$thumb_host = (string) parse_url($thumb_url, PHP_URL_HOST);
+					
+					if ((strtolower((string) parse_url($thumb_url, PHP_URL_SCHEME)) === 'https') && preg_match('/(^|\.)(vimeocdn\.com|vimeo\.com)$/i', $thumb_host))
+					{
+						$ch = curl_init($thumb_url);
+						curl_setopt($ch, CURLOPT_HEADER, 0);
+						curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+						curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 0);
+						curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+						curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+						$rawdata = curl_exec($ch);
+						curl_close($ch);
+						
+						if (is_string($rawdata) && (strlen($rawdata) < 5000000) && (@getimagesizefromstring($rawdata) !== false))
+						{
+							file_put_contents(DIRNAME . "/files/gimgs/" . $clean['media_thumb'], $rawdata);
+						}
+					}
 
 					$clean['media_file'] = $tmp . '.vimeo';
 					$clean['media_ref_id'] = $go['id'];

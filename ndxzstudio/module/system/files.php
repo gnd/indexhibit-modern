@@ -197,7 +197,7 @@ function getFiles()
 				$nodims = '';
 			}
 			
-			$s .= div($use . $edit . span(href($a['media_file'], $url, "target='show'$nodims"), "class='p-name'"),
+			$s .= div($use . $edit . span(href(ndxz_esc($a['media_file']), ndxz_esc($url), "target='show'$nodims"), "class='p-name'"),
 				row_color("class='row-color'"));
 		}
 	}
@@ -260,10 +260,11 @@ function linksManager()
 			
 		foreach ($out as $go)
 		{
-			$p .= "<option value=\"<a href='".BASEURL.ndxz_rewriter($go[0])."' alt='' title='".htmlspecialchars($go[1])."'>$go[1]\">$go[1]</option>\n";
+			$link_html = "<a href='" . ndxz_esc(BASEURL . ndxz_rewriter($go[0])) . "' alt='' title='" . ndxz_esc($go[1]) . "'>" . ndxz_esc($go[1]);
+			$p .= "<option value=\"" . htmlspecialchars($link_html, ENT_QUOTES, 'UTF-8') . "\">" . ndxz_esc($go[1]) . "</option>\n";
 		}
 			
-		$x .= "<optgroup label='" . ucwords($key) . "'>\n$p\n</optgroup>\n";
+		$x .= "<optgroup label='" . ndxz_esc(ucwords($key)) . "'>\n$p\n</optgroup>\n";
 			
 	}
 		
@@ -369,7 +370,7 @@ function filesManagerType($type, $file, $x='', $y='', $desc='')
 	// images
 	if (in_array($type, $default['images']))
 	{
-		return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsImg('". BASEURL . '/files/' . $file ."', '$x', '$y'); return false;\"");
+		return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsImg(" . ndxz_js(BASEURL . '/files/' . $file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . "); return false;\"");
 	}
 
 	// mp3, mov, etc...
@@ -378,17 +379,17 @@ function filesManagerType($type, $file, $x='', $y='', $desc='')
 		switch ($type) {
 		case 'mov': 
 			//$desc = ($desc)
-		   return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsMov('$file', '$x', '$y', '$desc'); return false;\"");
+		   return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsMov(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . ", " . ndxz_js($desc) . "); return false;\"");
 		   break;
 		// not in use...
 		case 'avi':
-		   return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsAVI('$file', '$x', '$y'); return false;\"");
+		   return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsAVI(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . "); return false;\"");
 		   break;
 		case 'jar':
-		   return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsJAR('$file', '$x', '$y'); return false;\"");
+		   return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsJAR(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . "); return false;\"");
 		   break;
 		case 'flv':
-		   return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsFlv('$file', '$x', '$y', '$desc'); return false;\"");
+		   return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsFlv(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . ", " . ndxz_js($desc) . "); return false;\"");
 		   break;
 		}
 	}
@@ -396,20 +397,20 @@ function filesManagerType($type, $file, $x='', $y='', $desc='')
 	{
 		switch ($type) {
 		case 'mp3':
-		   return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsMP3('$file'); return false;\"");
+		   return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsMP3(" . ndxz_js($file) . "); return false;\"");
 		   break;
 		}
 	}
 	// flash
 	elseif (in_array($type, $default['flash']))
 	{
-		return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsFlash('$file', '$x', '$y'); return false;\"");
+		return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsFlash(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . "); return false;\"");
 	}
 	// other files
 	else
 	{
 		
-		return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsFile('". BASEURL . "/files/$file'); return false;\"");
+		return href("<img src='asset/img/files-use.gif' />", '#', "onClick=\"parent.ModInsFile(" . ndxz_js(BASEURL . '/files/' . $file) . "); return false;\"");
 	}	
 }
 
@@ -646,7 +647,7 @@ function getSections()
 		foreach ($rs as $size)
 		{
 			// path, hidden, type
-			$path = em($size['sec_path'], "class='sec_path'");
+			$path = em(ndxz_esc($size['sec_path']), "class='sec_path'");
 			$hidd = em($OBJ->lang->word(($size['sec_hide'] == 1) ? 'yes' : 'no'), "class='sec_hidden'");
 			$orgz = em(get_section_type_name($size['sec_proj']), "class='sec_orgz'");
 			$secid = em($size['secid'], "class='sec_id'");
@@ -662,13 +663,13 @@ function getSections()
 				foreach ($subsections[$size['secid']] as $sub)
 				{
 					$pre = ($size['secid'] == 1) ? '' : $size['sec_path'];
-					$tmp .= $pre . '/' . $sub['sub_folder'] . '<br />';
+					$tmp .= ndxz_esc($pre . '/' . $sub['sub_folder']) . '<br />';
 				}
 					
 				$tmp = em($tmp, "class='sec_subs'");
 			}
 			
-			$s .= "<li id='sz$i' class='sec_sort{$root}'><a href='?a=$go[a]&q=sections&id=$size[secid]'>" . $OBJ->lang->word('edit') . "</a>&nbsp;&nbsp; <span id='ss$size[secid]' class='drag-title{$pwd}'>$size[sec_desc]</span> $path $tmp $hidd $orgz $secid</li>\n";
+			$s .= "<li id='sz$i' class='sec_sort{$root}'><a href='?a=$go[a]&q=sections&id=$size[secid]'>" . $OBJ->lang->word('edit') . "</a>&nbsp;&nbsp; <span id='ss$size[secid]' class='drag-title{$pwd}'>" . ndxz_esc($size['sec_desc']) . "</span> $path $tmp $hidd $orgz $secid</li>\n";
 			
 			$i++;
 		}

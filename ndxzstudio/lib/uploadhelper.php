@@ -31,7 +31,7 @@ class Uploadhelper
 
 		// we need to clean the file name
 		$test = explode('.', $file);
-		$thetype = array_pop($test);
+		$thetype = strtolower(array_pop($test));
 		$name = $test[0];
 		//$name = $file;
 		$IMG->type = '.' . $thetype;
@@ -85,6 +85,11 @@ class Uploadhelper
 
 		$test = explode('.', $new_images['name']);
 		$thetype = strtolower(array_pop($test));
+
+		// only the types that can be uploaded: the extension of a file is what the
+		// web server and the program later act on
+		$allowed = array_merge($default['images'], $default['media'], $default['sound'], $default['files']);
+		if (!in_array($thetype, $allowed, true)) return '';
 
 		// need to deal with all the rest..
 		if (!in_array($thetype, $default['images']))

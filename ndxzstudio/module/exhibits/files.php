@@ -316,7 +316,7 @@ function getExhibitImages($id)
 		ORDER BY media_order ASC, media_id ASC");
 		
 	// set the width of the popup...deals with tags
-	$site_vars = unserialize($OBJ->access->settings['site_vars']);
+	$site_vars = unserialize($OBJ->access->settings['site_vars'], array('allowed_classes' => false));
 	$width = ($site_vars['tags'] == 1) ? 800 : 450;
 	
 	if ($imgs)

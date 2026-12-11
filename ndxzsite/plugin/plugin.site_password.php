@@ -110,72 +110,69 @@ font-weight: bold; }
 	
 	function cookie_check()
 	{
-		if (isset($_COOKIE['site_password_count']))
+		$OBJ =& get_instance();
+		
+		// a limit on the wrong passwords that is kept on the server
+		if (ndxz_attempts_exceeded(ndxz_attempt_keys('sitepw'), array(40, 40)))
 		{
-			if ($_COOKIE['site_password_count'] >= 4)
-			{
-				$this->notification = 'Please contact the owner of this website for help.';
-				
-				$this->flag = true;
-				echo $this->template();
-				exit;
-			}
+			$this->notification = 'Please contact the owner of this website for help.';
+			
+			$this->flag = true;
+			echo $this->template();
+			exit;
 		}
 		
-		if (isset($_COOKIE['site_password']))
+		if (isset($_COOKIE['site_password']) && is_string($_COOKIE['site_password']))
 		{
-			$OBJ =& get_instance();
-			
-			if (hash_equals((string) $_COOKIE['site_password'], (string) $OBJ->hook->options['site_password']['password']))
+			// the cookie holds a value that is made with the secret of the installation: neither the
+			// password nor what is stored for it
+			if (hash_equals(ndxz_access_token('site', (string) $OBJ->hook->options['site_password']['password']), $_COOKIE['site_password']))
 			{
 				$this->has_access = true;
-				
-				setcookie('site_password_count', '0', ndxz_auth_cookie_options(time()));
 			}
 		}
+	}
+	
+	// is the password right? (what is stored is a hash made by password_hash(), or - from an
+	// older version - the chain of md5 and sha1)
+	function password_ok($typed, $stored)
+	{
+		$stored = (string) $stored;
+		
+		if (preg_match('/^[a-f0-9]{32}$/', $stored))
+		{
+			$typed = preg_replace('/[^[:alnum:]]/', '', (string) $typed);
+			return hash_equals($stored, md5(sha1(md5(sha1($typed)))));
+		}
+		
+		return password_verify((string) $typed, $stored);
 	}
 	
 	function submit_check()
 	{
 		if (isset($_POST['password']))
 		{
-			if (function_exists('sleep')) sleep(2);
+			if (function_exists('sleep')) sleep(1);
 			
 			// it's supposedly not a bot
 			if ($_POST['check'] == '')
 			{
 				$OBJ =& get_instance();
 
-				// load processor and validate
-				$P = load_class('processor', true, 'lib');
+				$stored = (string) $OBJ->hook->options['site_password']['password'];
 				
-				$password = $P->process('password', array('alphanum'));
-				$password = md5(sha1(md5(sha1($password))));
-				
-				if (hash_equals((string) $password, (string) $OBJ->hook->options['site_password']['password']))
+				if ($this->password_ok(is_string($_POST['password']) ? $_POST['password'] : '', $stored))
 				{
 					$this->has_access = true;
 					
 					// register the cookie
-					setcookie('site_password', $password, ndxz_auth_cookie_options(time()+3600*24*2));
-					setcookie('site_password_count', '0', ndxz_auth_cookie_options(time()));
+					setcookie('site_password', ndxz_access_token('site', $stored), ndxz_auth_cookie_options(time()+3600*24*2));
 				}
 				else
 				{	
-					// count the attempts
-					$attempts = (isset($_COOKIE['site_password_count'])) ?
-						$_COOKIE['site_password_count'] : 0;
-						
-					$attempts = $attempts + 1;
-						
+					ndxz_attempts_add(ndxz_attempt_keys('sitepw'));
+					
 					$this->notification = 'Wrong password';
-					
-					if ($attempts >= 1)
-					{
-						$this->notification .= ' - you have ' . (5 - $attempts) . ' attempts left.';
-					}
-					
-					setcookie('site_password_count', $attempts, ndxz_auth_cookie_options(time()+3600*24*2));
 				}
 			}
 		}

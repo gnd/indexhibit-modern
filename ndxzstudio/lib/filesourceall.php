@@ -77,7 +77,7 @@ class FilesourceAll
 		$imgs = $this->reformat($new);
 
 		// set the width of the popup...deals with tags
-		$site_vars = unserialize($OBJ->access->settings['site_vars']);
+		$site_vars = unserialize($OBJ->access->settings['site_vars'], array('allowed_classes' => false));
 		$width = ($site_vars['tags'] == 1) ? 800 : 450;
 
 		if ($imgs)
@@ -135,9 +135,9 @@ class FilesourceAll
 				$active = ($img['media_hide'] == 1) ? " style='border: 1px solid #f00;'" : " style='border: 1px solid #fff;'";
 				$poster = '';
 				
-				$add = (!in_array($img['media_mime'], $medias)) ? "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 1px 3px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-$img[media_mime]'>$img[media_mime]</div>$poster" : "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 1px 3px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-$img[media_mime]'>$img[media_mime]</div>$poster";
+				$add = (!in_array($img['media_mime'], $medias)) ? "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 1px 3px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-" . ndxz_esc($img['media_mime']) . "'>" . ndxz_esc($img['media_mime']) . "</div>$poster" : "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 1px 3px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-" . ndxz_esc($img['media_mime']) . "'>" . ndxz_esc($img['media_mime']) . "</div>$poster";
 				
-				$body .= "<li class='box' id='box$img[media_id]' style=\"position: relative; background-image: url('$thumb');\" title='$img[media_file]'><span style='cursor: default;'></span>$add</li>\n\n";
+				$body .= "<li class='box' id='box" . (int) $img['media_id'] . "' style=\"position: relative; background-image: url('" . ndxz_esc($thumb) . "');\" title='" . ndxz_esc($img['media_file']) . "'><span style='cursor: default;'></span>$add</li>\n\n";
 			}
 		}
 		else
@@ -258,6 +258,8 @@ class FilesourceAll
 			AND section_id = secid 
 			AND object = 'exhibits' 
 			AND status = '1'  
+			AND pwd = '' 
+			AND sec_pwd = '' 
 			AND media_source = '0' 
 			ORDER BY sec_ord ASC, ord ASC");
 			

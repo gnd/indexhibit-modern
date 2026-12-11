@@ -48,22 +48,27 @@ function cancel_subdir(node)
 
 function edit_subdir(secid, node)
 {
-	var olddir = $('li#subdir_node_' + node + ' span.subdir').html();
+	// the texts are read as text and put into the fields as values: never as markup
+	var olddir = $('li#subdir_node_' + node + ' span.subdir').text();
+	var oldtitle = $('li#subdir_node_' + node + ' span.subtitle').text();
 	tmp = $('li#subdir_node_' + node).html();
 	
 	var html = "";
 	html += "<label>Title</label>";
-	html += "<input type='text' id='subtitle' value=\"" + $('li#subdir_node_' + node + ' span.subtitle').html() + "\" />";
+	html += "<input type='text' id='subtitle' />";
 	html += "<label>Folder</label>";
-	html += "<input type='text' id='subdir' value=\"" + $('li#subdir_node_' + node + ' span.subdir').html() + "\" />";
-	html += "<input type='hidden' id='subid' value='" + node + "' />";
-	html += "<input type='hidden' id='olddir' value='" + olddir + "' />";
+	html += "<input type='text' id='subdir' />";
+	html += "<input type='hidden' id='subid' value='" + parseInt(node, 10) + "' />";
+	html += "<input type='hidden' id='olddir' />";
 	html += "<div class='buttons'>";
-	html += "<button type='button' class='general_submit' onclick=\"update_subdir(" + secid + ", " + node + "); return false;\">Update</button>";
-	html += "<button type='button' class='general_delete' onclick=\"cancel_subdir(" + node + "); return false;\">Cancel</button>";
+	html += "<button type='button' class='general_submit' onclick=\"update_subdir(" + parseInt(secid, 10) + ", " + parseInt(node, 10) + "); return false;\">Update</button>";
+	html += "<button type='button' class='general_delete' onclick=\"cancel_subdir(" + parseInt(node, 10) + "); return false;\">Cancel</button>";
 	html += "</div>";
 
 	$('li#subdir_node_' + node).html(html);
+	$('li#subdir_node_' + node + ' input#subtitle').val(oldtitle);
+	$('li#subdir_node_' + node + ' input#subdir').val(olddir);
+	$('li#subdir_node_' + node + ' input#olddir').val(olddir);
 	return false;
 }
 

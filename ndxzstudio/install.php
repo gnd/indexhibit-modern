@@ -23,6 +23,7 @@ class Installation
 	var $charset = 'utf8';
 	var $collate = 'utf8_unicode_ci';
 	var $login_token;
+	var $initial_password;
 	var $notes = array();
 
 	public function __construct()
@@ -170,6 +171,9 @@ class Installation
 	{
 		global $indx;
 		$s = '';
+		
+		// the install key is made as soon as the form is shown
+		if (!file_exists(DIRNAME . '/ndxzsite/config/config.php')) $this->install_key();
 
 		if (isset($_POST['n_submit']))
 		{
@@ -244,11 +248,12 @@ class Installation
 				$this->html .= "<input type='text' name='n_user' value='".$this->showPosted('n_user')."' maxlength='80' />\n";
 			
 				$this->html .= "<label>" . $this->lang->word('database password') . "</label><br />\n";
-				$this->html .= "<input type='text' name='n_pwd' value='".$this->showPosted('n_pwd')."' maxlength='255' />\n";
+				$this->html .= "<input type='password' name='n_pwd' value='' maxlength='255' autocomplete='new-password' />\n";
 			
 				$this->html .= "<label>" . $this->lang->word('database append') . "</label><br />\n";
 				$this->html .= "<input type='text' name='n_appnd' value='ndxzbt_' maxlength='20' />\n";
 			
+				$this->html .= $this->install_key_field();
 				$this->html .= "<input type='submit' name='n_submit' value='" . $this->lang->word('submit') . "' maxlength='50' /><br />\n";
 			
 				$this->html .= "</form>\n";
@@ -282,7 +287,13 @@ class Installation
 			$objects = $this->db->fetchArray("SELECT ID FROM ".PX."objects");
 		}
 
-		if (isset($_POST['upgrade']))
+		// who made the installation (the installer logged the browser in) shows the login one time
+		$notice = $this->credentials_notice();
+		
+		// the import empties the new tables: only for the administrator that the installation made
+		$is_admin = $this->admin_session();
+
+		if (isset($_POST['upgrade']) && $is_admin)
 		{
 			if (count((array) $objects) < 4)
 			{
@@ -294,13 +305,18 @@ class Installation
 				exit;
 			}
 		}
-		elseif ((file_exists(DIRNAME . '/ndxz-studio/config/config.php')) && (count((array) $objects) < 4))
+		elseif ($is_admin && (file_exists(DIRNAME . '/ndxz-studio/config/config.php')) && (count((array) $objects) < 4))
 		{
-			$this->html = "<p>Do you want to import the data from your previous website?</p>";
+			$this->html = $notice;
+			$this->html .= "<p>Do you want to import the data from your previous website?</p>";
 				
 			$this->html .= "<p><input type='submit' name='upgrade' value='" . $this->lang->word('import') . "' /></p>\n";
 					
 			$this->html .= "<p>Otherwise, you can <a href='" . BASEURL . BASENAME . "/?a=system&q=preferences&flag=true'>login</a> now.</p>";
+		}
+		elseif ($notice != '')
+		{
+			$this->html = $notice . "<p><a href='" . BASEURL . BASENAME . "/?a=system&q=preferences&flag=true'>Continue</a></p>";
 		}
 		else // they are installed or they are just mucking with the installer (whhich should be deleted)
 		{
@@ -308,6 +324,7 @@ class Installation
 			exit;
 		}
 	}
+	
 	
 	function page_four()
 	{
@@ -327,6 +344,125 @@ class Installation
 	function output()
 	{
 		echo $this->html;
+	}
+	
+	
+	/**
+	* The install key: a file on the server that only somebody with access to the
+	* site's files can read. The installer asks for it, so that a visitor who finds
+	* the installer first can not set the site up with their own database.
+	*
+	* @return string the key, or '' when it can not be saved (then nothing can be installed anyway)
+	*/
+	function install_key()
+	{
+		// a php file: when somebody asks the web server for it, it runs and shows nothing
+		$file = DIRNAME . '/ndxzsite/config/install-key.php';
+		
+		if (is_file($file))
+		{
+			return (preg_match('/KEY: ([a-f0-9]{16})/', (string) @file_get_contents($file), $m)) ? $m[1] : '';
+		}
+		
+		if (!is_dir(dirname($file)) || !is_writable(dirname($file))) return '';
+		
+		$key = bin2hex(random_bytes(8));
+		
+		if (@file_put_contents($file, "<?php exit; // KEY: " . $key . "\n") === false) return '';
+		@chmod($file, 0644);
+		
+		return $key;
+	}
+	
+	/**
+	* The database settings of the old installation, read as text (the old file is not run)
+	*/
+	function old_config_values()
+	{
+		$out = array();
+		$src = (string) @file_get_contents(DIRNAME . '/ndxz-studio/config/config.php');
+		
+		foreach (array('db', 'user', 'pass', 'host') as $k)
+		{
+			if (preg_match("/\\\$indx\\['" . $k . "'\\]\\s*=\\s*(?:'((?:[^'\\\\]|\\\\.)*)'|\"((?:[^\"\\\\]|\\\\.)*)\")\\s*;/s", $src, $m))
+			{
+				$v = ($m[1] !== '' || !isset($m[2])) ? $m[1] : $m[2];
+				$out[$k] = stripslashes($v);
+			}
+		}
+		
+		return $out;
+	}
+	
+	function install_key_field()
+	{
+		$html = "<label>Install key</label><br />\n";
+		$html .= "<input type='text' name='n_key' value='' maxlength='64' autocomplete='off' />\n";
+		$html .= "<p><small>Open the file <code>ndxzsite/config/install-key.php</code> on your server (with FTP or ssh) and type its content here. It proves that you are the owner of this site. The file is deleted when the installation is done.</small></p>\n";
+		
+		return $html;
+	}
+	
+	function install_key_ok()
+	{
+		$key = $this->install_key();
+		$posted = isset($_POST['n_key']) ? trim((string) $_POST['n_key']) : '';
+		
+		return ($key !== '' && $posted !== '' && hash_equals($key, $posted));
+	}
+	
+	
+	/**
+	* A random password for the first administrator (shown one time after the installation)
+	*/
+	function make_initial_password()
+	{
+		$chars = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+		$max = strlen($chars) - 1;
+		$pass = '';
+		
+		for ($i = 0; $i < 12; $i++) $pass .= $chars[random_int(0, $max)];
+		
+		return $pass;
+	}
+	
+	
+	/**
+	* Is the browser logged in as an administrator of the new site (the installer logs it in)?
+	*/
+	function admin_session()
+	{
+		if (!isset($_COOKIE['ndxz_access']) || !preg_match('/^[a-f0-9]{64}$/', (string) $_COOKIE['ndxz_access'])) return false;
+		if (!file_exists(DIRNAME . '/ndxzsite/config/config.php')) return false;
+		
+		global $indx;
+		require_once '../ndxzsite/config/config.php';
+		require_once './db/db.mysql.php';
+		
+		$GLOBALS['indx'] = $indx;
+		if (!isset($this->db)) $this->db = new Db();
+		
+		$rs = $this->db->fetchRecord("SELECT ID FROM ".PX."users 
+			WHERE user_hash = " . $this->db->escape(ndxz_login_token_hash((string) $_COOKIE['ndxz_access'])) . " 
+			AND user_admin = '1' AND user_active = '1'");
+		
+		return ($rs) ? true : false;
+	}
+	
+	
+	/**
+	* The login the installer made: shown one time, then the cookie that carried it is removed
+	*/
+	function credentials_notice()
+	{
+		if (!isset($_COOKIE['ndxz_initpw']) || !preg_match('/^[A-Za-z0-9]{8,32}$/', (string) $_COOKIE['ndxz_initpw'])) return '';
+		
+		$pw = (string) $_COOKIE['ndxz_initpw'];
+		setcookie('ndxz_initpw', '', ndxz_auth_cookie_options(time() - 3600));
+		
+		return "<p><span class='ok'>OK</span> The site is installed. You are logged in now.</p>\n" .
+			"<p>Your login for the next time:<br /><strong>User:</strong> index1<br /><strong>Password:</strong> <code>" . $pw . "</code></p>\n" .
+			"<p class='red'>Write the password down now, it is not shown again. Change it (and the user name) in Preferences.</p>\n";
 	}
 	
 	function get_page()
@@ -651,14 +787,16 @@ class Installation
 		$sql[] = "INSERT INTO `".PX."settings` (`adm_id`, `site_name`, `installdate`, `version`, `curr_time`, `site_lang`, `time_format`, `tagging`, `help`, `hibernate`, `obj_name`, `obj_theme`, `obj_itop`, `obj_ibot`, `obj_org`, `obj_apikey`, `site_format`, `site_offset`, `site_vars`) VALUES
 		(1, ".$this->db->escape($c['n_site']).", '" . getNow() . "', '" . VERSION . "', 1, 'en-us', '%d %B %Y', 1, 0, '', ".$this->db->escape($c['n_site']).", 'default', '<h1><a href=\"/\" title=\"{{obj_name}}\">{{obj_name}}</a></h1>', '<p>Copyright 2007-2017<br />\n<a href=\"http://www.indexhibit.org/\">Built with Indexhibit</a></p>', 2, 'asdfsafasfadsfdfs', '%d %B %Y', 0, 'a:3:{s:9:\"passwords\";s:1:\"1\";s:9:\"templates\";s:1:\"0\";s:4:\"tags\";s:1:\"1\";}');";
 		
-		// default login is index1 / exhibit, the user is asked to change it after install
+		// the first user is index1 with a random password, which is shown one time after the
+		// installation (the user is asked to change it)
 		$this->login_token = ndxz_login_token_new();
+		$this->initial_password = $this->make_initial_password();
 		
 		// user cookie saved language selection
 		$the_lang = (isset($_COOKIE['user_lang'])) ? $_COOKIE['user_lang'] : 'en-us';
 
 		$sql[] = "INSERT INTO `".PX."users` (`ID`, `userid`, `password`, `email`, `threads`, `writing`, `user_offset`, `user_format`, `user_lang`, `user_hash`, `user_help`, `user_mode`, `user_name`, `user_surname`, `user_admin`, `user_active`, `user_client`) VALUES
-		(1, 'index1', ".$this->db->escape(ndxz_password_hash('exhibit')).", ".$this->db->escape($c['n_email']).", 15, 0, 0, '%d %B %Y', ".$this->db->escape($the_lang).", '" . ndxz_login_token_hash($this->login_token) . "', 0, 1, ".$this->db->escape($c['n_fname']).", ".$this->db->escape($c['n_lname']).", 1, 1, 0);";
+		(1, 'index1', ".$this->db->escape(ndxz_password_hash($this->initial_password)).", ".$this->db->escape($c['n_email']).", 15, 0, 0, '%d %B %Y', ".$this->db->escape($the_lang).", '" . ndxz_login_token_hash($this->login_token) . "', 0, 1, ".$this->db->escape($c['n_fname']).", ".$this->db->escape($c['n_lname']).", 1, 1, 0);";
 
 		foreach ($sql as $install)
 		{
@@ -750,6 +888,15 @@ class Installation
 \$indx['sql']		= 'mysql';
 
 if (!defined('PX')) { define('PX', '" . $q($c['n_appnd']) . "'); }";
+
+		// a new installation has no md5 passwords of 2.1 and older: it does not accept them
+		$somecontent .= "\nif (!defined('NDXZ_ALLOW_LEGACY_MD5')) { define('NDXZ_ALLOW_LEGACY_MD5', false); }";
+
+		// the address of the site, for the links in mails (the request's host name is not trusted for those)
+		if (preg_match('#^https?://[A-Za-z0-9.\-\[\]:]+(/[A-Za-z0-9._~/\-]*)?$#', BASEURL))
+		{
+			$somecontent .= "\nif (!defined('SITE_URL')) { define('SITE_URL', '" . $q(BASEURL) . "'); }";
+		}
 
 		// an old site (0.7x) that used mod_rewrite keeps its links like /work/page/
 		// (options.php has the default, the constant can only be set once)
@@ -884,11 +1031,13 @@ if (!defined('PX')) { define('PX', '" . $q($c['n_appnd']) . "'); }";
 		$html .= "<input type='text' name='n_user' value='".htmlspecialchars($indx['user'], ENT_QUOTES, 'UTF-8')."' maxlength='80' />\n";
 
 		$html .= "<label>" . $this->lang->word('database password') . "</label><br />\n";
-		$html .= "<input type='password' name='n_pwd' value='".htmlspecialchars($indx['pass'], ENT_QUOTES, 'UTF-8')."' maxlength='255' />\n";
+		$html .= "<input type='password' name='n_pwd' value='' maxlength='255' autocomplete='new-password' />\n";
+		$html .= "<p><small>Leave it empty to use the password of the old installation (it is not shown here).</small></p>\n";
 
 		$html .= "<label>" . $this->lang->word('database append') . "</label><br />\n";
 		$html .= "<input type='text' name='n_appnd' value='".htmlspecialchars($prefix, ENT_QUOTES, 'UTF-8')."' maxlength='20' />\n";
 
+		$html .= $this->install_key_field();
 		$html .= "<input type='submit' name='n_submit' value='" . $this->lang->word('submit') . "' maxlength='50' /><br />\n";
 
 		$html .= "</form>\n";
@@ -909,6 +1058,18 @@ if (!defined('PX')) { define('PX', '" . $q($c['n_appnd']) . "'); }";
 			$c['n_name']	= getPOST('n_name', '', 'connect', 64);
 			$c['n_user']	= getPOST('n_user', '', 'connect', 80);
 			$c['n_pwd']		= getPOST('n_pwd', '', 'connect', 255);
+			
+			// the password of the old installation is not sent to the browser: when the form
+			// has none, it is read from the old configuration
+			if (($c['n_pwd'] == '') && is_file(DIRNAME . '/ndxz-studio/config/config.php'))
+			{
+				$old = $this->old_config_values();
+				if (isset($old['pass']) && ($c['n_host'] == $old['host']) && ($c['n_name'] == $old['db']) && ($c['n_user'] == $old['user']))
+				{
+					$c['n_pwd'] = $old['pass'];
+				}
+			}
+			
 			$c['n_site']	= getPOST('n_site', '', 'none', 35);
 			// the prefix ends up in table names and in config.php
 			$c['n_appnd']	= preg_replace('/[^A-Za-z0-9_]/', '', getPOST('n_appnd', '', 'none', 20));
@@ -919,6 +1080,12 @@ if (!defined('PX')) { define('PX', '" . $q($c['n_appnd']) . "'); }";
 			$c['n_email']	= getPOST('n_email', '', 'none', 100);
 		
 			$GLOBALS['c'] = $c;
+			
+			// only somebody who can read the files of the site
+			if (!$this->install_key_ok())
+			{
+				return "<p><span class='ok-not'>XX</span> The install key is missing or wrong. It is in the file ndxzsite/config/install-key.php on your server.</p><br />";
+			}
 		
 			// check connection - tables exist?
 			$link = @mysqli_connect($c['n_host'], $c['n_user'], $c['n_pwd']);
@@ -936,6 +1103,10 @@ if (!defined('PX')) { define('PX', '" . $q($c['n_appnd']) . "'); }";
 				{
 					setcookie('ndxz_hash', ndxz_login_token_hash($this->login_token), ndxz_auth_cookie_options(time()+3600*24*2));
 					setcookie('ndxz_access', $this->login_token, ndxz_auth_cookie_options(time()+3600*24*2));
+					// the password is shown on the next page and the cookie is removed then
+					setcookie('ndxz_initpw', $this->initial_password, ndxz_auth_cookie_options(time()+900));
+					// the key is used up
+					@unlink(DIRNAME . '/ndxzsite/config/install-key.php');
 					header('location:' . BASEURL . BASENAME . '/install.php?p=3&s=success');
 					exit;
 				}

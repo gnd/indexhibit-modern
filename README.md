@@ -6,7 +6,7 @@ https://www.indexhibit.org
 
 Indexhibit is a registered trademark of Jeffery Vaska and Daniel Eatock.
 
-## About this version (2.2.0)
+## About this version (2.3.0)
 
 Indexhibit stopped being developed after 2.1.6. This version keeps it
 running on current PHP and fixes a number of security problems, while staying
@@ -39,7 +39,7 @@ and PHP hardening.
 3. Delete `ndxzstudio/install.php`, unless you are doing a fresh install.
 4. Log in to `/ndxzstudio/`. Everybody is logged out once, because of the new
    login tokens.
-5. Click "Update to version 2.2.0 - click here" on the main page of the admin.
+5. Click "Update to version 2.3.0 - click here" on the main page of the admin.
    This makes the password column big enough for the new password hashes.
 
 Things that behave differently:
@@ -50,6 +50,10 @@ Things that behave differently:
 * Third-party admin plugins that send POST requests without jQuery need to
   include the CSRF token (`ndxz_csrf_field()` in forms, or the `X-CSRF-Token`
   header with the value of the `ndxz_csrf` JavaScript variable).
+* Users that are not administrators can edit pages but no longer change site-wide
+  settings, users or themes.
+
+See [CHANGELOG.md](CHANGELOG.md) for all changes.
 
 ## Upgrading from Indexhibit 0.7x (the `ndxz-studio` folder)
 
@@ -65,9 +69,11 @@ old site into new tables instead, and leaves the old tables alone.
 3. Create `files/dimgs/` and make it, `files/gimgs/` and `ndxzsite/config/`
    writable.
 4. Open `/ndxzstudio/install.php`. The form is filled in with your old database
-   login and a new table prefix (`ndxzbt1_`). Add a site name, your name and
-   email, submit, then click "Import".
-5. Log in with `index1` / `exhibit` and change that in Preferences right away.
+   login (leave the password empty to use the old one) and a new table prefix
+   (`ndxzbt1_`). Add a site name, your name and email, and the install key from
+   `ndxzsite/config/install-key.php` on the server. Submit, then click "Import".
+5. The installer shows the password of the new user `index1` once. Write it down
+   and change it in Preferences.
 6. Check the site. Then delete `ndxzstudio/install.php`. When you are happy
    you can also delete `ndxz-studio/` and the old tables (prefix `ndxz_`).
 
@@ -162,6 +168,6 @@ site after importing.
 ## Fresh install
 
 Upload the files, make `files/`, `files/gimgs/`, `files/dimgs/` and
-`ndxzsite/config/` writable and open `/ndxzstudio/install.php`. The default
-login is `index1` / `exhibit`, change it right away. Delete
-`ndxzstudio/install.php` afterwards.
+`ndxzsite/config/` writable and open `/ndxzstudio/install.php`. Type the install key
+from `ndxzsite/config/install-key.php`. You are logged in as `index1`; the password
+is shown once, change it in Preferences. Delete `ndxzstudio/install.php` afterwards.

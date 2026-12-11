@@ -16,8 +16,7 @@ function plugin_insert($arr)
 	// images
 	if (in_array($arr['media_mime'], $default['images']))
 	{
-		echo 'here';
-		return "onClick=\"parent.ModInsImg('". BASEURL . '/files/' . $file ."', '$x', '$y'); return false;\"";
+		return "onClick=\"parent.ModInsImg(" . ndxz_js(BASEURL . '/files/' . $file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . "); return false;\"";
 	}
 
 	// mp3, mov, etc...
@@ -28,26 +27,26 @@ function plugin_insert($arr)
 		switch ($arr['media_mime']) {
 		case 'mov':
 			$desc = ($arr['media_thumb'] == '') ? '' : $arr['media_ref_id'] . '_' . $arr['media_thumb'];
-		   	return "onClick=\"parent.ModInsMov('$file', '$x', '$y', '$desc'); return false;\"";
+		   	return "onClick=\"parent.ModInsMov(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . ", " . ndxz_js($desc) . "); return false;\"";
 		   	break;
 		// not in use...
 		case 'avi':
-		   	return "onClick=\"parent.ModInsAVI('$file', '$x', '$y'); return false;\"";
+		   	return "onClick=\"parent.ModInsAVI(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . "); return false;\"";
 		   	break;
 		case 'jar':
-		   	return "onClick=\"parent.ModInsJAR('$file', '$x', '$y'); return false;\"";
+		   	return "onClick=\"parent.ModInsJAR(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . "); return false;\"";
 		   	break;
 		case 'flv':
 			$desc = ($arr['media_thumb'] == '') ? '' : $arr['media_ref_id'] . '_' . $arr['media_thumb'];
-		   	return "onClick=\"parent.ModInsFlv('$file', '$x', '$y', '$desc'); return false;\"";
+		   	return "onClick=\"parent.ModInsFlv(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . ", " . ndxz_js($desc) . "); return false;\"";
 		   	break;
 		case 'youtube':
 			$desc = ($arr['media_thumb'] == '') ? '' : $arr['media_ref_id'] . '_' . $arr['media_thumb'];
-			return "onClick=\"parent.ModInsYoutube('$file', '$x', '$y'); return false;\"";
+			return "onClick=\"parent.ModInsYoutube(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . "); return false;\"";
 			break;
 		case 'vimeo':
 			$desc = ($arr['media_thumb'] == '') ? '' : $arr['media_ref_id'] . '_' . $arr['media_thumb'];
-			return "onClick=\"parent.ModInsVimeo('$file', '$x', '$y'); return false;\"";
+			return "onClick=\"parent.ModInsVimeo(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . "); return false;\"";
 			break;
 		}
 	}
@@ -57,7 +56,7 @@ function plugin_insert($arr)
 
 		switch ($arr['media_mime']) {
 		case 'mp3':
-		   	return "onClick=\"parent.ModInsMP3('$file', '$desc'); return false;\"";
+		   	return "onClick=\"parent.ModInsMP3(" . ndxz_js($file) . ", " . ndxz_js($desc) . "); return false;\"";
 		   	break;
 		}
 	}
@@ -66,13 +65,13 @@ function plugin_insert($arr)
 	{
 		$file = ($arr['media_dir'] == '') ? $file : $arr['media_dir'] . '/' . $file;
 
-		return "onClick=\"parent.ModInsFlash('$file', '$x', '$y'); return false;\"";
+		return "onClick=\"parent.ModInsFlash(" . ndxz_js($file) . ", " . ndxz_js($x) . ", " . ndxz_js($y) . "); return false;\"";
 	}
 	// other files
 	else
 	{
 		$file = ($arr['media_dir'] == '') ? $file : $arr['media_dir'] . '/' . $file;
 
-		return "onClick=\"parent.ModInsFile('". BASEURL . "/files/$file', '$desc', 1); return false;\"";
+		return "onClick=\"parent.ModInsFile(" . ndxz_js(BASEURL . '/files/' . $file) . ", " . ndxz_js($desc) . ", 1); return false;\"";
 	}	
 }

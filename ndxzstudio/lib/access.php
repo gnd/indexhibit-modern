@@ -30,6 +30,15 @@ class Access
 	*/
 	public function logout()
 	{
+		$OBJ =& get_instance();
+		
+		// end the session on the server too: a copy of the cookie is of no use afterwards
+		if (isset($_COOKIE['ndxz_access']) && preg_match('/^[a-f0-9]{64}$/', (string) $_COOKIE['ndxz_access']))
+		{
+			$OBJ->db->updateRecord("UPDATE ".PX."users SET user_hash = '' 
+				WHERE user_hash = " . $OBJ->db->escape(ndxz_login_token_hash((string) $_COOKIE['ndxz_access'])));
+		}
+		
 		setcookie('ndxz_hash', '', ndxz_auth_cookie_options(time() - 3600));
 		setcookie('ndxz_access', '', ndxz_auth_cookie_options(time() - 3600));
 		
@@ -51,7 +60,7 @@ class Access
 		$adm['adm_id'] = 1;
 		
 		$this->settings = $OBJ->db->selectArray(PX.'settings', $adm, 'record');
-		$OBJ->vars->site = unserialize($this->settings['site_vars']);
+		$OBJ->vars->site = unserialize($this->settings['site_vars'], array('allowed_classes' => false));
 		$OBJ->vars->settings = $this->settings;
 			
 		if (!$this->settings) show_error('error finding settings');
@@ -83,7 +92,11 @@ class Access
 					FROM ".PX."users 
 					WHERE ID = '" . $id . "'");
 				
-				if ($rs && hash_equals(ndxz_login_token_hash($key), (string) $rs['user_hash']))
+				$this->ensure_security_schema();
+				$time = ($this->session_time_column) ? $OBJ->db->getCount("SELECT user_hash_time FROM ".PX."users WHERE ID = '" . $id . "'") : time();
+				
+				// the link is good for one hour
+				if ($rs && hash_equals($this->reset_token_hash($key), (string) $rs['user_hash']) && ((time() - (int) $time) < 3600))
 				{
 					// make new password, update database, send to user, notify
 					$new_password = $this->createRandomPassword();
@@ -99,7 +112,7 @@ class Access
 					$body .= "Enclosed are your login details - you may change these after you login (Preferences).<br /><br />";
 					$body .= "Login: [your_email_address]<br />";
 					$body .= "Password: $new_password<br /><br />";
-					$body .= "URL: " . BASEURL . "/ndxzstudio/ <br /><br />";
+					$body .= "URL: " . $this->mail_baseurl() . "/ndxzstudio/ <br /><br />";
 					$body .= "Indexhibit probably loves you. ;)";
 
 					// load mail class
@@ -134,6 +147,17 @@ class Access
 			$email = getPOST('email', null, 'connect', 100);
 			$clean['email'] = md5($email);
 			
+			// not more than a few requests, and always the same answer: it does not tell
+			// which addresses belong to a user
+			$keys = $this->attempt_keys('reset', strtolower(trim((string) $email)));
+			
+			if ($this->too_many_attempts($keys))
+			{
+				show_login('check your email for information', false);
+			}
+			
+			$this->add_attempt($keys);
+			
 			// search for info
 			$rs = $OBJ->db->fetchRecord("SELECT ID, email, userid, user_name, user_surname, password 
 				FROM ".PX."users 
@@ -144,14 +168,16 @@ class Access
 			{
 				// invalidate any existing login session and store a reset token
 				$reset = ndxz_login_token_new();
-				$OBJ->db->updateArray(PX.'users', array('user_hash' => ndxz_login_token_hash($reset)), "ID = '" . $rs['ID'] . "'");
+				$update = array('user_hash' => $this->reset_token_hash($reset));
+				if ($this->session_time_column) $update['user_hash_time'] = time();
+				$OBJ->db->updateArray(PX.'users', $update, "ID = '" . $rs['ID'] . "'");
 				
 				#produce message in txt format 
 				$body = "Hello from your Indexhibit website!<br /><br />";
 				$body .= "Somebody requested a new password - was that you?<br /><br />";
 				$body .= "If this is a mistake do nothing - your password has not been reset yet.<br /><br />";
 				$body .= "Otherwise, follow the link below to continue reset:<br /><br />";
-				$body .= "URL: " . BASEURL . "/ndxzstudio/?id=" . $rs['ID'] . "&key=" . $reset . "<br /><br />";
+				$body .= "URL: " . $this->mail_baseurl() . "/ndxzstudio/?id=" . $rs['ID'] . "&key=" . $reset . "<br /><br />";
 				$body .= "Byeeeeeeee... ;)";
 				
 				// reset these
@@ -174,8 +200,8 @@ class Access
 			}
 			else
 			{
-				// notify that it's incorrect
-				show_login('email address not found');
+				// the same answer as for an address that is known
+				show_login('check your email for information', false);
 			}
 		}
 		
@@ -185,12 +211,23 @@ class Access
 			$login = getPOST('uid', null, 'connect', 100);
 			$password = getPOST('pwd', null, 'connect', 100);
 			
+			// a limit that the visitor can not remove: kept in the database, by address and by account
+			$keys = $this->attempt_keys('login', (string) $login);
+			
+			if ($this->too_many_attempts($keys))
+			{
+				$this->prefs = false;
+				show_login('login err');
+			}
+			
 			$this->prefs = $OBJ->db->fetchRecord("SELECT * FROM ".PX."users 
 				WHERE (MD5(userid) = '" . md5($login) . "' OR MD5(email) = '" . md5($login) . "') 
 				AND user_active = '1'");
 				
 			if ($this->prefs && ndxz_password_verify($password, $this->prefs['password']))
 			{
+				$this->clear_attempts($keys[1]);
+				$this->ensure_security_schema();
 				// migrate legacy md5 passwords to password_hash()
 				if (ndxz_password_needs_rehash($this->prefs['password']) && $this->db_ensure_password_column_length())
 				{
@@ -200,6 +237,7 @@ class Access
 				// create a new random login token upon login
 				$token = ndxz_login_token_new();
 				$temp['user_hash'] = ndxz_login_token_hash($token);
+				if ($this->session_time_column) $temp['user_hash_time'] = time();
 
 				$OBJ->db->updateArray(PX.'users', $temp, "ID='".$this->prefs['ID']."'");
 				$this->prefs['user_hash'] = $temp['user_hash'];
@@ -218,6 +256,8 @@ class Access
 			}
 			else
 			{
+				$this->add_attempt($keys);
+				
 				// let's track failed login attempts
 				$attempt = (isset($_COOKIE['ndxz_accessed'])) ? (((int) $_COOKIE['ndxz_accessed']) + 1) : 1;
 				
@@ -241,8 +281,21 @@ class Access
 					WHERE user_hash = '" . $token_hash . "' 
 					AND user_active = '1'");
 					
+				// a session ends after two days without a request
+				if ($this->prefs && array_key_exists('user_hash_time', $this->prefs) && ((int) $this->prefs['user_hash_time'] > 0)
+					&& ((time() - (int) $this->prefs['user_hash_time']) > 3600*24*2))
+				{
+					$this->prefs = false;
+				}
+				
 				if ($this->prefs && hash_equals($token_hash, (string) $this->prefs['user_hash']) && hash_equals($hash, $token_hash))
 				{	
+					// once an hour (not at every request) the time of the session is renewed
+					if (array_key_exists('user_hash_time', $this->prefs) && ((time() - (int) $this->prefs['user_hash_time']) > 3600))
+					{
+						$OBJ->db->query("UPDATE ".PX."users SET user_hash_time = " . time() . " WHERE ID = '" . (int) $this->prefs['ID'] . "'");
+					}
+					
 					// we'll update each time so no more weird logouts
 					setcookie('ndxz_hash', $token_hash, ndxz_auth_cookie_options(time()+3600*24*2));
 					setcookie('ndxz_access', $token, ndxz_auth_cookie_options(time()+3600*24*2));
@@ -256,6 +309,51 @@ class Access
 		show_login();
 	}
 	
+	// ------------------------------------------------------------------
+	// sessions that end, and a limit on the attempts (kept in the database:
+	// a cookie that the attacker does not send limits nothing)
+	// ------------------------------------------------------------------
+	
+	public $schema_ok;
+	public $session_time_column;
+	
+	/**
+	* The table of the attempts and the column with the time of the session. Both are made
+	* when they are missing (an installation of an earlier version has neither).
+	*
+	* @param void
+	* @return boolean
+	*/
+	public function ensure_security_schema()
+	{
+		$OBJ =& get_instance();
+		
+		if (isset($this->schema_ok)) return $this->schema_ok;
+		
+		$this->schema_ok = ndxz_attempts_ready();
+		
+		$rs = $OBJ->db->fetchRecord("SHOW COLUMNS FROM ".PX."users LIKE 'user_hash_time'");
+		
+		if (!$rs) $OBJ->db->query("ALTER TABLE ".PX."users ADD user_hash_time int(11) NOT NULL DEFAULT '0'");
+		
+		$rs = $OBJ->db->fetchRecord("SHOW COLUMNS FROM ".PX."users LIKE 'user_hash_time'");
+		$this->session_time_column = ($rs) ? true : false;
+		
+		return $this->schema_ok;
+	}
+	
+	public function attempt_keys($prefix, $name='') { return ndxz_attempt_keys($prefix, $name); }
+	
+	public function too_many_attempts($keys)
+	{
+		$this->ensure_security_schema();
+		return ndxz_attempts_exceeded($keys, array(20, 8));
+	}
+	
+	public function add_attempt($keys) { ndxz_attempts_add($keys); }
+	
+	public function clear_attempts($key) { ndxz_attempts_clear($key); }
+
 	/**
 	* Make sure the password column is long enough for password_hash().
 	* Older installs use varchar(32) (md5). The upgrade to 2.2.0 widens it,
@@ -330,6 +428,21 @@ class Access
 		{	
 			$this->settings();
 		}
+	}
+
+
+	// The address of the site in a mail: the one that was written to the configuration when the site
+	// was installed (SITE_URL), not what the request says (a visitor can send any host name)
+	public function mail_baseurl()
+	{
+		return (defined('SITE_URL') && SITE_URL != '') ? rtrim(SITE_URL, '/') : BASEURL;
+	}
+
+
+	// the token of a link for a new password (it can not be used as a login token)
+	public function reset_token_hash($token)
+	{
+		return 'r' . substr(md5('reset|' . (string) $token), 0, 31);
 	}
 
 

@@ -612,6 +612,34 @@ function ndxz_esc($s)
 	return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8', false);
 }
 
+// Text for the inside of a <textarea>: the browser shows it as it is, only a closing
+// tag of the textarea could end it too early (&lt;/textarea is shown as </textarea>)
+function ndxz_textarea_text($s)
+{
+	return preg_replace('#</(textarea)#i', '&lt;/$1', (string) $s);
+}
+
+// A tag name: plain text, words joined with _ (no markup, no quotes)
+function ndxz_tag_name($s)
+{
+	$s = strip_tags((string) $s);
+	$s = str_replace(array('"', "'", '<', '>', '`', '\\'), '', $s);
+	return str_replace(' ', '_', trim($s));
+}
+
+// A value for JavaScript inside an HTML attribute (onclick="f(<value>)"): a quoted
+// JavaScript string, which is also safe as HTML
+function ndxz_js($s)
+{
+	return htmlspecialchars(json_encode((string) $s, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+}
+
+// A value for JavaScript in a <script> block
+function ndxz_js_str($s)
+{
+	return json_encode((string) $s, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+}
+
 // Name of the full size image of an uploaded file. Uploads keep an unprefixed
 // original (red.jpg) next to the resized {exhibit_id}_red.jpg. Sites that were
 // imported from 0.7x only have the resized ones, so use that when there is
@@ -648,6 +676,8 @@ function ndxz_password_verify($password, $stored)
 	// Legacy Indexhibit stored md5(password).
 	if (strlen($stored) === 32 && !preg_match('/^\$2[aby]\$/', $stored))
 	{
+		// installations that were made by this version (they have no md5 passwords) do not accept them
+		if (defined('NDXZ_ALLOW_LEGACY_MD5') && (NDXZ_ALLOW_LEGACY_MD5 === false)) return false;
 		return hash_equals(md5((string) $password), $stored);
 	}
 	return password_verify((string) $password, $stored);
@@ -668,6 +698,96 @@ function ndxz_login_token_new()
 function ndxz_login_token_hash($token)
 {
 	return md5((string) $token);
+}
+
+// A secret that belongs to this installation (made of the database settings, which a
+// visitor can not read). Cookies that open a protected page carry a value made with it.
+function ndxz_site_secret()
+{
+	global $indx;
+	
+	return hash('sha256', (isset($indx['pass']) ? $indx['pass'] : '') . '|' . (isset($indx['db']) ? $indx['db'] : '') . '|' .
+		(isset($indx['host']) ? $indx['host'] : '') . '|' . (defined('PX') ? PX : '') . '|ndxz-secret');
+}
+
+// The value of the cookie that opens a protected page or site: it can not be made without
+// the secret of the installation, and it is not the password or a hash of it
+function ndxz_access_token($scope, $value)
+{
+	return hash_hmac('sha256', $scope . '|' . $value, ndxz_site_secret());
+}
+
+// ----------------------------------------------------------------
+// A limit on failed attempts (the passwords, the login), kept in the database
+// ----------------------------------------------------------------
+
+function ndxz_attempts_ready()
+{
+	static $ready = null;
+	
+	if ($ready !== null) return $ready;
+	
+	$OBJ =& get_instance();
+	
+	$ready = (bool) $OBJ->db->query("CREATE TABLE IF NOT EXISTS ".PX."login_attempts (
+		att_key char(32) NOT NULL DEFAULT '',
+		att_time int(11) NOT NULL DEFAULT '0',
+		KEY att_key (att_key),
+		KEY att_time (att_time)
+	) DEFAULT CHARSET=utf8");
+	
+	return $ready;
+}
+
+// keys of one request: the address, and one more (an account, a page ...)
+function ndxz_attempt_keys($prefix, $name='')
+{
+	$keys = array(md5($prefix . '|ip|' . (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '')));
+	if ($name != '') $keys[] = md5($prefix . '|name|' . strtolower($name));
+	
+	return $keys;
+}
+
+// too many in the last 15 minutes? $limits: for the first key, for the others
+function ndxz_attempts_exceeded($keys, $limits=array(20, 8))
+{
+	$OBJ =& get_instance();
+	
+	if (!ndxz_attempts_ready()) return false;
+	
+	foreach (array_values($keys) as $i => $key)
+	{
+		$count = $OBJ->db->getCount("SELECT COUNT(*) FROM ".PX."login_attempts 
+			WHERE att_key = " . $OBJ->db->escape($key) . " AND att_time > " . (time() - 900));
+		
+		if ($count >= $limits[min($i, 1)]) return true;
+	}
+	
+	return false;
+}
+
+function ndxz_attempts_add($keys)
+{
+	$OBJ =& get_instance();
+	
+	if (!ndxz_attempts_ready()) return;
+	
+	foreach ($keys as $key)
+	{
+		$OBJ->db->query("INSERT INTO ".PX."login_attempts (att_key, att_time) VALUES (" . $OBJ->db->escape($key) . ", " . time() . ")");
+	}
+	
+	// the old ones are not needed
+	$OBJ->db->query("DELETE FROM ".PX."login_attempts WHERE att_time < " . (time() - 86400));
+}
+
+function ndxz_attempts_clear($key)
+{
+	$OBJ =& get_instance();
+	
+	if (!ndxz_attempts_ready()) return;
+	
+	$OBJ->db->query("DELETE FROM ".PX."login_attempts WHERE att_key = " . $OBJ->db->escape($key));
 }
 
 function ndxz_auth_cookie_options($expire = 0)

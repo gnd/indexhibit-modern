@@ -221,7 +221,7 @@ class Editor
 	{
 		$OBJ =& get_instance();
 
-		$this->html .= "<textarea name='" . $this->content_id . "' class='" . $this->content_id . "' id='jx" . $this->content_id . "' $this->css>" . $this->stripForForm($this->content, $this->process) . "</textarea>\n";
+		$this->html .= "<textarea name='" . $this->content_id . "' class='" . $this->content_id . "' id='jx" . $this->content_id . "' $this->css>" . ndxz_textarea_text($this->stripForForm($this->content, $this->process)) . "</textarea>\n";
 
 		if ($this->no_buttons == false)
 		{

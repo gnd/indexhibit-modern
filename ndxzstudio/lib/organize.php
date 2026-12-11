@@ -52,7 +52,7 @@ class Organize
 			
 		///$title = ($this->out['section_top'] == 1) ? $this->out['sec_desc'] : $this->out['title'];
 
-		return li($activity . "<span class='drag-title{$password}{$link}'>" . strip_tags($this->out['title']) . 
+		return li($activity . "<span class='drag-title{$password}{$link}'>" . ndxz_esc(strip_tags($this->out['title'])) . 
 			$tagged .  '</span>' . span(href($OBJ->lang->word('preview'), "?a=$go[a]&amp;q=prv&amp;id=" . 
 			$this->out['id']) . ' ' . $edit,
 			"class='options' style='color: #000;'") . $homed . $hidden,
@@ -89,7 +89,7 @@ class Organize
 		$homed = ($this->out['home'] == 1) ? 
 			"<span class='home' style='font-size: 11px;'>" . $OBJ->lang->word('home') . "</span> " : '';
 
-		return li($activity . "<span class='drag-title{$password}{$link}'>" . strip_tags($this->out['title']) . 
+		return li($activity . "<span class='drag-title{$password}{$link}'>" . ndxz_esc(strip_tags($this->out['title'])) . 
 			$tagged .  '</span>' . span(href($OBJ->lang->word('preview'), "?a=$go[a]&amp;q=prv&amp;id=" . 
 			$this->out['id']) . ' ' . $edit,
 			"class='options' style='color: #000;'") . $homed . $hidden,
@@ -107,7 +107,7 @@ class Organize
 		
 		$status = ($this->section['status'] == 1) ? ' undraft' : ' draft';
 	
-		$sect = span("<a href='#' onclick=\"section_toggle(" . $this->section['secid'] . "); return false;\" title='" . $this->section['url'] . "'>" . $this->section['sec_desc'] . "</a> &nbsp;&nbsp;<span style='color: #666; font-size: 10px;'>" . $this->section['sec_path'] . "</span>", "id='s" . $this->section['secid'] . "' class='{$passwordr}{$status}' style='padding-left: 13px;'");
+		$sect = span("<a href='#' onclick=\"section_toggle(" . $this->section['secid'] . "); return false;\" title='" . ndxz_esc($this->section['url']) . "'>" . ndxz_esc($this->section['sec_desc']) . "</a> &nbsp;&nbsp;<span style='color: #666; font-size: 10px;'>" . ndxz_esc($this->section['sec_path']) . "</span>", "id='s" . $this->section['secid'] . "' class='{$passwordr}{$status}' style='padding-left: 13px;'");
 	
 		$linker = href($OBJ->lang->word('edit'), "?a=$go[a]&amp;q=edit&amp;id=" . $this->section['id']);
 		$previewer = href($OBJ->lang->word('preview'), "?a=$go[a]&amp;q=prv&amp;id=" . $this->section['id']);
@@ -136,7 +136,7 @@ class Organize
 		
 		$status = ($this->section['status'] == 1) ? ' undraft' : ' draft';
 	
-		$sect = span("<a href='#' onclick=\"section_chron_toggle('" . $this->section['secid'] . "-$key'); return false;\" title='" . $this->section['url'] . "'>" . $this->section['sec_desc'] . "</a> &nbsp;&nbsp;<span style='color: #ccc; font-size: 10px;'>Path: " . $this->section['sec_path'] . "</span>", "id='s" . $this->section['secid'] . "' class='{$passwordr}{$status}' style='padding-left: 13px;'");
+		$sect = span("<a href='#' onclick=\"section_chron_toggle('" . $this->section['secid'] . "-$key'); return false;\" title='" . ndxz_esc($this->section['url']) . "'>" . ndxz_esc($this->section['sec_desc']) . "</a> &nbsp;&nbsp;<span style='color: #ccc; font-size: 10px;'>Path: " . ndxz_esc($this->section['sec_path']) . "</span>", "id='s" . $this->section['secid'] . "' class='{$passwordr}{$status}' style='padding-left: 13px;'");
 	
 		$linker = href($OBJ->lang->word('edit'), "?a=$go[a]&amp;q=edit&amp;id=" . $this->section['id']);
 		$previewer = href($OBJ->lang->word('preview'), "?a=$go[a]&amp;q=prv&amp;id=" . $this->section['id']);
@@ -217,7 +217,7 @@ class Organize
 
 		if ($tags)
 		{
-			foreach ($tags as $tag) $rw[] = $tag['tag_name'];
+			foreach ($tags as $tag) $rw[] = ndxz_esc($tag['tag_name']);
 			
 			$s .= "<li style='font-size: 11px; padding-left: 6px;'><span style='color: #999;'>Active Tags:</span> " . implode(', ', $rw) . ".</li>\n";
 		}
@@ -336,7 +336,7 @@ class Organize
 			$homed = ($sub['home'] == 1) ? 
 				"<span class='home' style='font-size: 11px;'>" . $OBJ->lang->word('home') . "</span> " : '';
 
-			$insert = li($activity . "<span class='{$password}{$link}' id='s" . $this->section['secid'] . "-" . $key . "' style='padding-left: 13px;'>" . strip_tags($sub['title']) . 
+			$insert = li($activity . "<span class='{$password}{$link}' id='s" . $this->section['secid'] . "-" . $key . "' style='padding-left: 13px;'>" . ndxz_esc(strip_tags($sub['title'])) . 
 				" <strong style='font-weight: normal; font-size: 10px; color: #666;'>&nbsp;&nbsp;$path</strong></span>" . span(href($OBJ->lang->word('preview'), "?a=$go[a]&amp;q=prv&amp;id=" . 
 				$sub['id']) . ' ' . $edit,
 				"class='options' style='color: #000;'"). $homed . $hidden,
@@ -390,7 +390,7 @@ class Organize
 		$homed = ($this->out['home'] == 1) ? 
 			"<span class='home' style='font-size: 11px;'>" . $OBJ->lang->word('home') . "</span> " : '';
 
-		return li($activity . "<span class='drag-title{$password}{$link}'>" . strip_tags($this->out['title']) . 
+		return li($activity . "<span class='drag-title{$password}{$link}'>" . ndxz_esc(strip_tags($this->out['title'])) . 
 			$tagged .  '</span>' . span(href($OBJ->lang->word('preview'), "?a=$go[a]&amp;q=prv&amp;id=" . 
 			$this->out['id']) . ' ' . $edit,
 			"class='options' style='color: #000;'") . $homed . $hidden,
@@ -430,7 +430,7 @@ class Organize
 					AND tagged_object = 'exh'");
 
 				$this->out['tagged'] = (isset($tag['tag_name'])) ? 
-					" &nbsp;&nbsp;<em class='gry-text'>Tag: $tag[tag_name]</em>" : '';
+					" &nbsp;&nbsp;<em class='gry-text'>Tag: " . ndxz_esc($tag['tag_name']) . "</em>" : '';
 			}
 
 			$s .= $this->exhibit();
@@ -510,7 +510,7 @@ class Organize
 			// get the year part
 			if ($y != $page['year'])
 			{
-				$s .= "<ul class='sortable' id='sort" . $this->section['secid'] . "-yr-" . $page['year'] . "' style='margin-bottom: 0;'>\n<li class='group corners' style='font-size: 9px; font-weight: bold; padding-top: 2px; padding-bottom: 2px; background: #ebebeb url(asset/img/diagonals.gif) repeat;'><span id='s" . $this->section['secid'] . "-" . $page['year'] . "' style='padding-left: 3px;'>$page[year]</span></li>\n\n";
+				$s .= "<ul class='sortable' id='sort" . $this->section['secid'] . "-yr-" . $page['year'] . "' style='margin-bottom: 0;'>\n<li class='group corners' style='font-size: 9px; font-weight: bold; padding-top: 2px; padding-bottom: 2px; background: #ebebeb url(asset/img/diagonals.gif) repeat;'><span id='s" . $this->section['secid'] . "-" . $page['year'] . "' style='padding-left: 3px;'>" . (int) $page['year'] . "</span></li>\n\n";
 			}
 			
 			$this->out = $page;

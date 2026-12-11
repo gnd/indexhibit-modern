@@ -33,7 +33,7 @@ class FilesourceTag
 			ORDER BY pdate DESC");
 
 		// set the width of the popup...deals with tags
-		$site_vars = unserialize($OBJ->access->settings['site_vars']);
+		$site_vars = unserialize($OBJ->access->settings['site_vars'], array('allowed_classes' => false));
 
 		if ($imgs)
 		{
@@ -41,7 +41,7 @@ class FilesourceTag
 			{
 				//$add .= "";
 				
-				$body .= "<li><a href='?a=exhibits&amp;q=edit&amp;id=$img[id]' target='_blank' style='text-decoration: none;'>$img[title]</a></li>\n\n";
+				$body .= "<li><a href='?a=exhibits&amp;q=edit&amp;id=" . (int) $img['id'] . "' target='_blank' style='text-decoration: none;'>" . ndxz_esc($img['title']) . "</a></li>\n\n";
 			}
 		}
 		else
@@ -79,7 +79,7 @@ class FilesourceTag
 			ORDER BY media_uploaded DESC");
 
 		// set the width of the popup...deals with tags
-		$site_vars = unserialize($OBJ->access->settings['site_vars']);
+		$site_vars = unserialize($OBJ->access->settings['site_vars'], array('allowed_classes' => false));
 		$width = ($site_vars['tags'] == 1) ? 800 : 450;
 
 		if ($imgs)
@@ -139,9 +139,9 @@ class FilesourceTag
 				$active = ($img['media_hide'] == 1) ? " style='border: 1px solid #f00;'" : " style='border: 1px solid #fff;'";
 				$poster = '';
 				
-				$add = (!in_array($img['media_mime'], $medias)) ? "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-$img[media_mime]'>$img[media_mime]</div>$poster" : "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-$img[media_mime]'>$img[media_mime]</div>$poster";
+				$add = (!in_array($img['media_mime'], $medias)) ? "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-" . ndxz_esc($img['media_mime']) . "'>" . ndxz_esc($img['media_mime']) . "</div>$poster" : "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-" . ndxz_esc($img['media_mime']) . "'>" . ndxz_esc($img['media_mime']) . "</div>$poster";
 				
-				$body .= "<li class='box' id='box$img[media_id]' style='position: relative;' title='$img[media_file]'><span style='cursor: default;'><a href='#' rel=\"facebox;height=450;width=810\" style='color: #999;' onclick=\"tagme($id, $img[media_id]); return false;\"><img src='$thumb' title='" . strip_tags($img['title']) . "'{$active} /></a></span>$add</li>\n\n";
+				$body .= "<li class='box' id='box" . (int) $img['media_id'] . "' style='position: relative;' title='" . ndxz_esc($img['media_file']) . "'><span style='cursor: default;'><a href='#' rel=\"facebox;height=450;width=810\" style='color: #999;' onclick=\"tagme($id, " . (int) $img['media_id'] . "); return false;\"><img src='" . ndxz_esc($thumb) . "' title='" . strip_tags($img['title']) . "'{$active} /></a></span>$add</li>\n\n";
 			}
 		}
 		else
@@ -178,7 +178,7 @@ class FilesourceTag
 			ORDER BY ord ASC"); 
 
 		// set the width of the popup...deals with tags
-		$site_vars = unserialize($OBJ->access->settings['site_vars']);
+		$site_vars = unserialize($OBJ->access->settings['site_vars'], array('allowed_classes' => false));
 		$width = ($site_vars['site_tags'] == 1) ? 800 : 450;
 
 		if ($imgs)
@@ -216,11 +216,11 @@ class FilesourceTag
 				$active = ($img['media_hide'] == 1) ? " style='border: 1px solid #f00;'" : " style='border: 1px solid #fff;'";
 				$poster = ($poster == true) ? "<div style='background: #fff; position: absolute; z-index: 1; bottom: 1px; right: 0px; height: 9px; border: 1px solid #fff; color: #000; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;'>P</div>" : '';
 				
-				$add = (!in_array($img['media_mime'], $medias)) ? "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-$img[media_mime]'>$img[media_mime]</div>$poster" : "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-$img[media_mime]'>$img[media_mime]</div>$poster";
+				$add = (!in_array($img['media_mime'], $medias)) ? "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-" . ndxz_esc($img['media_mime']) . "'>" . ndxz_esc($img['media_mime']) . "</div>$poster" : "<div style='position: absolute; z-index: 1; top: 1px; right: 0px; height: 9px; border-bottom: 1px solid #fff; border-left: 1px solid #fff; color: #fff; padding: 0 1px; font-weight: bold; text-transform: uppercase; font-size: 8px;' class='file-" . ndxz_esc($img['media_mime']) . "'>" . ndxz_esc($img['media_mime']) . "</div>$poster";
 				
-				//$body .= "<li class='box' id='box$img[media_id]' style='position: relative;' title='$img[media_file]'><span class='drag-img'><img src='$thumb' title='" . strip_tags($img[media_title]) . "'{$active} /></span>$add<br /><a href='#' onclick=\"deleteImage($img[media_id], '$img[media_file]'); return false;\" style='color: #999;'><img src='asset/img/img-delete.gif' title='".$OBJ->lang->word('delete')."' style='width: 11px; height: 11px;' /></a> <a href='?a=system&amp;q=img&amp;id=$img[media_id]' rel=\"shadowbox;player=iframe;height=400;width=810\" style='color: #999;'><img src='asset/img/img-edit.gif' title='".$OBJ->lang->word('edit')."' style='width: 11px; height: 11px;' /></a></li>\n\n";
+				//$body .= "<li class='box' id='box" . (int) $img['media_id'] . "' style='position: relative;' title='" . ndxz_esc($img['media_file']) . "'><span class='drag-img'><img src='" . ndxz_esc($thumb) . "' title='" . ndxz_esc($img['media_title']) . "'{$active} /></span>$add<br /><a href='#' onclick=\"deleteImage(" . (int) $img['media_id'] . ", " . ndxz_js($img['media_file']) . "); return false;\" style='color: #999;'><img src='asset/img/img-delete.gif' title='".$OBJ->lang->word('delete')."' style='width: 11px; height: 11px;' /></a> <a href='?a=system&amp;q=img&amp;id=" . (int) $img['media_id'] . "' rel=\"shadowbox;player=iframe;height=400;width=810\" style='color: #999;'><img src='asset/img/img-edit.gif' title='".$OBJ->lang->word('edit')."' style='width: 11px; height: 11px;' /></a></li>\n\n";
 				
-				$body .= "<li class='box' id='box$img[media_id]' style='position: relative;' title='$img[media_file]'><span style='cursor: default;'><img src='$thumb' title='" . strip_tags($img[title]) . "'{$active} /></span>$add</li>\n\n";
+				$body .= "<li class='box' id='box" . (int) $img['media_id'] . "' style='position: relative;' title='" . ndxz_esc($img['media_file']) . "'><span style='cursor: default;'><img src='" . ndxz_esc($thumb) . "' title='" . ndxz_esc($img['title']) . "'{$active} /></span>$add</li>\n\n";
 			}
 		}
 		else

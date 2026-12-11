@@ -213,7 +213,7 @@ function legend($insert, $attr='')
 
 function textarea($insert='', $attr='', $name='') 
 {
-	return softag($insert,'textarea',"name='$name'".attr($attr));
+	return softag(ndxz_textarea_text($insert),'textarea',"name='$name'".attr($attr));
 }
 
 

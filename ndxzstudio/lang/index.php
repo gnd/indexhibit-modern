@@ -29,6 +29,10 @@ class Lang
 		
 		$this->lang = ($lang == '') ? LANGUAGE : $lang;
 		
+		// a language is a folder name like 'en-us': nothing else may become part of the path
+		// (the value can come from a cookie)
+		if (!preg_match('/^[a-z]{2}-[a-z]{2}$/', (string) $this->lang)) $this->lang = LANGUAGE;
+		
 		if (file_exists(LANGPATH . '/' . $this->lang . '/index.php'))
 			require_once(LANGPATH . '/' . $this->lang . '/index.php');
 			

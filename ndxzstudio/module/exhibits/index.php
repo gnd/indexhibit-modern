@@ -119,7 +119,7 @@ var ide = '$go[id]';";
 		//$this->abstracts->get_system_abstracts($go['id']);
 		//$this->get_abstracts($go['id']);
 		
-		$site_vars = unserialize($this->access->settings['site_vars']);
+		$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 
 		// sub-locations
 		$this->template->sub_location[] = array($this->lang->word('index'), "?a=$go[a]");
@@ -186,20 +186,20 @@ var baseurl = '" . BASEURL . "';";
 			// rewrite this so we can save texts...
 			if ($rs['section_top'] == 1)
 			{
-				$body .= div("<h3><span class='inplace1' onclick=\"edit_sec_title(); return false;\" title=\"Edit\">$rs[sec_desc]</span></h3>", "style='padding: 5px 0 0 5px;'");
+				$body .= div("<h3><span class='inplace1' onclick=\"edit_sec_title(); return false;\" title=\"Edit\">" . ndxz_esc($rs['sec_desc']) . "</span></h3>", "style='padding: 5px 0 0 5px;'");
 				$body .= input('htitle', 'hidden', "id='htitle'", $rs['sec_desc']);
 				$body .= input('htitletype', 'hidden', "id='htitletype'", 'section');
 			}
 			elseif ($rs['subdir'] == 1)
 			{
-				$body .= div("<h3><span class='inplace1' onclick=\"edit_title(); return false;\" title='Edit' style='cursor: pointer;'>$rs[title]</span></h3>", "style='padding: 5px 0 0 5px;'");
+				$body .= div("<h3><span class='inplace1' onclick=\"edit_title(); return false;\" title='Edit' style='cursor: pointer;'>" . ndxz_esc($rs['title']) . "</span></h3>", "style='padding: 5px 0 0 5px;'");
 				$body .= input('htitle', 'hidden', "id='htitle'", $rs['title']);
 				$body .= input('htitletype', 'hidden', "id='htitletype'", 'subsection');
 				$body .= input('hsubsection_id', 'hidden', "id='hsubsection_id'", $rs['section_sub']);
 			}
 			else
 			{
-				$body .= div("<h3><span class='inplace1' onclick=\"edit_title(); return false;\" title='Edit' style='cursor: pointer;'>$rs[title]</span></h3>", "style='padding: 5px 0 0 5px;'");
+				$body .= div("<h3><span class='inplace1' onclick=\"edit_title(); return false;\" title='Edit' style='cursor: pointer;'>" . ndxz_esc($rs['title']) . "</span></h3>", "style='padding: 5px 0 0 5px;'");
 				$body .= input('htitle', 'hidden', "id='htitle'", $rs['title']);
 				$body .= input('htitletype', 'hidden', "id='htitletype'", 'exhibit');
 			}
@@ -227,7 +227,7 @@ var baseurl = '" . BASEURL . "';";
 			$bbody .= "<div id='img-container'>";
 			
 			// site settings/vars
-			$site_vars = unserialize($this->access->settings['site_vars']);
+			$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 			$this->rs['site_vars'] = $site_vars;
 			
 			// implement the interface
@@ -255,7 +255,7 @@ var baseurl = '" . BASEURL . "';";
 			$body .= "<div class='colB-pad'>\n";
 			
 			// site variables
-			$site_vars = unserialize($this->access->settings['site_vars']);
+			$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 			
 			// publishing
 			if ($rs['id'] != 1)
@@ -365,7 +365,7 @@ var baseurl = '" . BASEURL . "';";
 			global $go, $default;
 
 			// move this around later
-			$site_vars = unserialize($this->access->settings['site_vars']);
+			$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 
 			if ($this->enable_bg == true) $this->template->onready[] = "$('#ajx-tiling li').tabpost();";
 
@@ -439,7 +439,9 @@ var baseurl = '" . BASEURL . "';";
 			$this->template->js[] = 'jquery.colorpick.js';
 			$this->template->css[] = 'jquery.colorpick.css';
 
-			$bgcolor = str_replace('#', '', $bgcolor);
+			// a color is hex digits: it is written into a style and into a script
+			$bgcolor = preg_replace('/[^0-9a-fA-F]/', '', str_replace('#', '', $bgcolor));
+			if (!in_array(strlen($bgcolor), array(3, 6), true)) $bgcolor = 'ffffff';
 
 			// background color - this is a mess
 			$body .= "<div style='margin-bottom: 12px;'>\n";
@@ -551,7 +553,7 @@ var baseurl = '" . BASEURL . "';";
 		global $go, $default;
 		
 		// move this around later
-		$site_vars = unserialize($this->access->settings['site_vars']);
+		$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 
 		$this->template->ex_css[] = "ul#sizes { list-style-type: none; }
 ul#sizes li { padding: 3px; border-bottom: 1px solid #ccc; }
@@ -589,7 +591,7 @@ var ide = '$go[id]';";
 		
 		//////////////////
 		// site settings/vars
-		$site_vars = unserialize($this->access->settings['site_vars']);
+		$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 		$this->rs['site_vars'] = $site_vars;
 		
 		// implement the interface
@@ -751,7 +753,7 @@ var ide = '$go[id]';";
 
 			$this->template->location = $this->lang->word('exhibit');
 
-			$site_vars = unserialize($this->access->settings['site_vars']);
+			$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 
 			// any abstracts for this one?
 			$this->get_abstracts($go['id']);
@@ -817,14 +819,14 @@ ul#sizes li { padding: 3px; border-bottom: 1px solid #ccc; }
 				// rewrite this so we can save texts...
 				if ($rs['section_top'] == 1)
 				{
-					$body .= div("<h3><span class='inplace1 sec-title{$sec_top}' onclick=\"edit_sec_title(); return false;\">$rs[sec_desc]</span></h3>", "style='padding: 5px 0 0 5px;'");
+					$body .= div("<h3><span class='inplace1 sec-title{$sec_top}' onclick=\"edit_sec_title(); return false;\">" . ndxz_esc($rs['sec_desc']) . "</span></h3>", "style='padding: 5px 0 0 5px;'");
 					$body .= input('htitle', 'hidden', "id='htitle'", $rs['sec_desc']);
 				}
 				else
 				{
 					$body .= "<div style='float: left; width: 90%;'>\n";
 					
-					$body .= div("<h3><span class='inplace1' onclick=\"edit_title(); return false;\" title='Edit' style='cursor: pointer;'>$rs[title]</span></h3>", "style='padding: 5px 0 0 5px;'");
+					$body .= div("<h3><span class='inplace1' onclick=\"edit_title(); return false;\" title='Edit' style='cursor: pointer;'>" . ndxz_esc($rs['title']) . "</span></h3>", "style='padding: 5px 0 0 5px;'");
 					$body .= input('htitle', 'hidden', "id='htitle'", $rs['title']);
 					$body .= input('htitletype', 'hidden', "id='htitletype'", 'exhibit');
 					
@@ -838,7 +840,7 @@ ul#sizes li { padding: 3px; border-bottom: 1px solid #ccc; }
 				$body .= "<div class='col' style='margin-top: 18px;'>\n";
 
 				$body .= label($this->lang->word('link')) . br();
-				$body .= "<h3 id='linkr' style='font-size: 18px;'><span class='inplace2' onclick=\"edit_link(); return false;\" style='font-weight: normal;'>$rs[link]</span></h3>";
+				$body .= "<h3 id='linkr' style='font-size: 18px;'><span class='inplace2' onclick=\"edit_link(); return false;\" style='font-weight: normal;'>" . ndxz_esc($rs['link']) . "</span></h3>";
 				$body .= input('hlink', 'hidden', "id='hlink'", $rs['link']);
 
 				$body .= "</div>\n";
@@ -853,7 +855,7 @@ ul#sizes li { padding: 3px; border-bottom: 1px solid #ccc; }
 				$bbody .= "<div id='img-container'>";
 
 				// site settings/vars
-				$site_vars = unserialize($this->access->settings['site_vars']);
+				$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 				$this->rs['site_vars'] = $site_vars;
 
 				// implement the interface
@@ -882,7 +884,7 @@ ul#sizes li { padding: 3px; border-bottom: 1px solid #ccc; }
 				$body .= "<div class='colB-pad'>\n";
 
 				// move this around later
-				$site_vars = unserialize($this->access->settings['site_vars']);
+				$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 
 				// publishing
 				if ($rs['section_top'] == 1)
@@ -968,7 +970,7 @@ ul#sizes li { padding: 3px; border-bottom: 1px solid #ccc; }
 		
 		// ++++++++++++++++++++++++++++++++++++++++++++++++++++
 		
-		$body = "<div style='width:125px; float:left;'><img src='" . BASEURL . GIMGS . "/th-$rs[media_file]' width='100' /><br /><br /><a href='" . BASEURL . GIMGS . "/$rs[media_file]' target='_new'>" . $this->lang->word('view full size') . "</a></div>\n";
+		$body = "<div style='width:125px; float:left;'><img src='" . BASEURL . GIMGS . "/th-" . rawurlencode((string) $rs['media_file']) . "' width='100' /><br /><br /><a href='" . BASEURL . GIMGS . "/" . rawurlencode((string) $rs['media_file']) . "' target='_new'>" . $this->lang->word('view full size') . "</a></div>\n";
 
 		$body .= "<div style='width:495px; float:left;'>\n";
 		$body .= ips($this->lang->word('image title'), 'input', 'media_title', 
@@ -978,8 +980,8 @@ ul#sizes li { padding: 3px; border-bottom: 1px solid #ccc; }
 			
 		// buttons
 		$body .= "<input type='button' value='" . $this->lang->word('cancel') . "' onclick=\"getExhibit(); return false;\" />\n";
-		$body .= "<input type='button' value='" . $this->lang->word('delete') . "' onclick=\"deleteImage('$rs[media_file]'); return false;\" />\n";
-		$body .= "<input type='button' value='" . $this->lang->word('update') . "' onclick=\"updateImage($rs[media_id]); return false;\" />\n";
+		$body .= "<input type='button' value='" . $this->lang->word('delete') . "' onclick=\"deleteImage(" . ndxz_js($rs['media_file']) . "); return false;\" />\n";
+		$body .= "<input type='button' value='" . $this->lang->word('update') . "' onclick=\"updateImage(" . (int) $rs['media_id'] . "); return false;\" />\n";
 		$body .= "</div>\n";
 		
 		$body .= "<div class='cl'><!-- --></div>\n";
@@ -1058,7 +1060,7 @@ var ide = '$go[id]';";
 		
 		//////////////////
 		// site settings/vars
-		$site_vars = unserialize($this->access->settings['site_vars']);
+		$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 		$this->rs['site_vars'] = $site_vars;
 		
 		// implement the interface
@@ -1102,7 +1104,7 @@ var ide = '$go[id]';";
 			AND object = obj_ref_type");
 		
 		// site settings/vars
-		$site_vars = unserialize($this->access->settings['site_vars']);
+		$site_vars = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 		$this->rs['site_vars'] = $site_vars;
 		
 		// implement the interface
@@ -1326,7 +1328,7 @@ var ide = '$go[id]';";
 		// get record
 		$rs = $this->db->fetchRecord("SELECT id, title, secid, sec_path, status, section_top, section_sub, subdir       
 			FROM ".PX."objects, ".PX."objects_prefs, ".PX."sections 
-			WHERE id = '".$this->page_id."'  
+			WHERE id = '".(int) $this->page_id."'  
 			AND obj_ref_type = object 
 			AND section_id = secid");
 			
@@ -1351,7 +1353,7 @@ var ide = '$go[id]';";
 			{
 				$sub = $this->db->fetchRecord("SELECT sub_folder       
 					FROM ".PX."subsections 
-					WHERE sub_id = '" . $rs['section_sub'] . "'");
+					WHERE sub_id = '" . (int) $rs['section_sub'] . "'");
 
 				if ($rs['subdir'] == 1)
 				{
@@ -1374,8 +1376,8 @@ var ide = '$go[id]';";
 			// check for dupe
 			$check = $this->db->fetchArray("SELECT id 
 				FROM ".PX."objects 
-				WHERE url = '$check_url' 
-				AND id != '$rs[id]'");
+				WHERE url = " . $this->db->escape($check_url) . " 
+				AND id != '" . (int) $rs['id'] . "'");
 			
 			// if dupe alert
 			if ($check)
@@ -1399,7 +1401,7 @@ var ide = '$go[id]';";
 		$clean['udate'] 	= getNow();
 		$clean['pdate'] 	= getNow();
 
-		$this->db->updateArray(PX.'objects', $clean, "id='".$this->page_id."'");
+		$this->db->updateArray(PX.'objects', $clean, "id='".(int) $this->page_id."'");
 	}
 	
 	
@@ -1408,7 +1410,7 @@ var ide = '$go[id]';";
 		// get record
 		$rs = $this->db->fetchRecord("SELECT section_top, subdir      
 			FROM ".PX."objects  
-			WHERE id = '".$this->page_id."'");
+			WHERE id = '".(int) $this->page_id."'");
 
 		// need to update table
 		$clean['status'] 	= 0;
@@ -1418,7 +1420,7 @@ var ide = '$go[id]';";
 		// we don't adjust urls for section tops and subdirs
 		if (($rs['section_top'] == 1) || ($rs['subdir'] == 1)) { } else { $clean['url'] = ''; }
 
-		$this->db->updateArray(PX.'objects', $clean, "id='".$this->page_id."'");
+		$this->db->updateArray(PX.'objects', $clean, "id='".(int) $this->page_id."'");
 	}
 	
 	
@@ -1611,7 +1613,7 @@ var ide = '$go[id]';";
 					
 					$year = '';
 					$section_id = $tmparr[0];
-					$section_sub = "section_sub = '" . $tmparr[1] . "',";
+					$section_sub = "section_sub = " . $this->db->escape(isset($tmparr[1]) ? preg_replace('/[^0-9]/', '', $tmparr[1]) : '') . ",";
 				}
 				// it's a year
 				elseif (preg_match("/^yr_/", $key))
@@ -1660,6 +1662,9 @@ var ide = '$go[id]';";
 	
 	public function sbmt_upd_section()
 	{
+		// sections belong to the site as a whole
+		if (!$this->access->is_admin()) { http_response_code(403); exit('Not allowed'); }
+
 		if ($_POST['update_value'] == '') { echo 'Error'; exit; }
 		
 		$clean['sec_desc'] = $_POST['update_value'];
@@ -1991,6 +1996,7 @@ var ide = '$go[id]';";
 			exit;
 			break;
 		case 'ajx-secdisp':
+			if (!$this->access->is_admin()) { http_response_code(403); exit('Not allowed'); }
 			$cleand['sec_disp'] = (int) $_POST['v'];
 			
 			// need to get the section part
@@ -2087,7 +2093,8 @@ var ide = '$go[id]';";
 			$clean['perm'] = (int) $_POST['v'];
 			break;
 		case 'color':
-			$clean['color'] = $_POST['v'];
+			// a color is hex digits
+			$clean['color'] = preg_match('/^#?[0-9a-fA-F]{3,6}$/', (string) $_POST['v']) ? (string) $_POST['v'] : '';
 			break;
 		case 'password':
 			$clean['pwd'] = $_POST['v'];
@@ -2142,7 +2149,7 @@ var ide = '$go[id]';";
 			break;
 		case 'title':
 			load_module_helper('files', $go['a']);
-			$clean['title'] = trim(utf8Urldecode((string) $_POST['v']));
+			$clean['title'] = trim(strip_tags(utf8Urldecode((string) $_POST['v'])));
 			
 			// FIX THIS UP!
 			if ($clean['title'] == '') { echo "<span style='color: red;'>" . $this->lang->word('error') . "</span>"; exit; }
@@ -2159,7 +2166,7 @@ var ide = '$go[id]';";
 			
 			if ($_POST['t'] == 'section')
 			{
-				$section['sec_desc'] = trim(utf8Urldecode($_POST['v']));
+				$section['sec_desc'] = trim(strip_tags(utf8Urldecode($_POST['v'])));
 				$temp['secid'] = (int) $_POST['s'];
 
 				// FIX THIS UP!
@@ -2168,7 +2175,7 @@ var ide = '$go[id]';";
 			}
 			else // subsection
 			{
-				$section['sub_title'] = trim(utf8Urldecode($_POST['v']));
+				$section['sub_title'] = trim(strip_tags(utf8Urldecode($_POST['v'])));
 				$temp['sub_id'] = (int) $_POST['s'];
 
 				// FIX THIS UP!
@@ -2182,7 +2189,9 @@ var ide = '$go[id]';";
 			break;
 		case 'link':
 			load_module_helper('files', $go['a']);
-			$clean['link'] = trim(utf8Urldecode($_POST['v']));
+			$clean['link'] = trim(strip_tags(utf8Urldecode($_POST['v'])));
+			// not a script
+			if (preg_match('/^\s*(javascript|vbscript|data):/i', $clean['link'])) $clean['link'] = '';
 			break;
 		case 'ajx_ord':
 
@@ -2221,7 +2230,7 @@ var ide = '$go[id]';";
 					}
 				}
 
-				$clean['title'] = $_POST['t'];
+				$clean['title'] = trim(strip_tags((string) $_POST['t']));
 				// how to validate this?
 				$clean['section_id'] = $_POST['s'];
 				$clean['year'] = (int) $_POST['y'];
@@ -2229,8 +2238,9 @@ var ide = '$go[id]';";
 			}
 			else
 			{
-				$clean['link'] = $_POST['l'];
-				$clean['title'] = $_POST['t'];
+				$clean['link'] = trim(strip_tags((string) $_POST['l']));
+				if (preg_match('/^\s*(javascript|vbscript|data):/i', $clean['link'])) $clean['link'] = '';
+				$clean['title'] = trim(strip_tags((string) $_POST['t']));
 				// how to validate this?
 				$clean['section_id'] = $_POST['s'];
 				$q = 'link';

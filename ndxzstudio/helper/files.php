@@ -132,7 +132,7 @@ function show_the_folders_files($folders=null)
 	{
 		if (is_writable(DIRNAME . '/files/' . $key . '/'))
 		{
-			$html .= "<li class='folder_name'><a href='#' onclick=\"$('ul#j$j').toggle(); return false;\">$key</a></li>\n";
+			$html .= "<li class='folder_name'><a href='#' onclick=\"$('ul#j$j').toggle(); return false;\">" . ndxz_esc($key) . "</a></li>\n";
 			$html .= "<ul id='j$j' style='margin-bottom: 9px; display: none;'>\n";
 		
 			foreach ($folder as $file)
@@ -141,14 +141,14 @@ function show_the_folders_files($folders=null)
 				if (is_writable(DIRNAME . '/files/' . $key . '/'))
 				{
 					$html .= (!in_array($file, $loaded)) ?
-						li(href($file, '#', "onclick=\"file_add_single($go[id], $i, '$file', '$key'); return false;\""), "id='file-$i' style='margin: 5px 0;'") :
-						li($file, "id='file-$i' style='margin: 5px 0; color: red;'");
+						li(href(ndxz_esc($file), '#', "onclick=\"file_add_single(" . (int) $go['id'] . ", $i, " . ndxz_js($file) . ", " . ndxz_js($key) . "); return false;\""), "id='file-$i' style='margin: 5px 0;'") :
+						li(ndxz_esc($file), "id='file-$i' style='margin: 5px 0; color: red;'");
 				}
 				else
 				{
 					//if (is_writable(DIRNAME . '/files/' . $key . '/' . $file))
 					//{
-						$html .= li($file, "id='file-$i' style='margin: 5px 0; color: red;'");
+						$html .= li(ndxz_esc($file), "id='file-$i' style='margin: 5px 0; color: red;'");
 					//}
 				}
 				
@@ -247,14 +247,14 @@ function get_assets_from_folders($folds)
 				if (is_writable(DIRNAME . '/files/' . $key . '/'))
 				{
 					$html .= (!in_array($file, $loaded)) ?
-						li(href($file, '#', "onclick=\"file_add_single($go[id], $i, '$file', '$key'); return false;\""), "id='file-$i' style='margin: 5px 0;'") :
-						li($file, "id='file-$i' style='margin: 5px 0; color: red;'");
+						li(href(ndxz_esc($file), '#', "onclick=\"file_add_single(" . (int) $go['id'] . ", $i, " . ndxz_js($file) . ", " . ndxz_js($key) . "); return false;\""), "id='file-$i' style='margin: 5px 0;'") :
+						li(ndxz_esc($file), "id='file-$i' style='margin: 5px 0; color: red;'");
 				}
 				else
 				{
 					//if (is_writable(DIRNAME . '/files/' . $key . '/' . $file))
 					//{
-						$html .= li($file, "id='file-$i' style='margin: 5px 0; color: red;'");
+						$html .= li(ndxz_esc($file), "id='file-$i' style='margin: 5px 0; color: red;'");
 					//}
 				}
 				

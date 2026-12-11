@@ -1,7 +1,7 @@
 <?php if (!defined('SITE')) exit('No direct script access allowed');
 
 // version
-define('VERSION', '2.2.0');
+define('VERSION', '2.3.0');
 	
 // Paths/definitions of things (relative to index file)
 define('LIBPATH', 'lib');
@@ -30,8 +30,9 @@ $self = '';
 // TLS connection (proxy, load balancer), where PHP does not see that the visitor uses https
 $force_https = (defined('FORCE_HTTPS') && FORCE_HTTPS);
 $protocol   = (empty($_SERVER['HTTPS']) && !$force_https) ? 'http' : 'https';
-$servername = $_SERVER['SERVER_NAME'];
-$serverport = (($_SERVER['SERVER_PORT'] == '80') || $force_https) ? '' : ':' . $_SERVER['SERVER_PORT'];
+// the name of the server ends up in links and in mails: a host name is made of letters, digits, . - and (ipv6) [ ] :
+$servername = (isset($_SERVER['SERVER_NAME']) && preg_match('/^[A-Za-z0-9.\-\[\]:]+$/', $_SERVER['SERVER_NAME'])) ? $_SERVER['SERVER_NAME'] : 'localhost';
+$serverport = (($_SERVER['SERVER_PORT'] == '80') || $force_https) ? '' : ':' . (int) $_SERVER['SERVER_PORT'];
 
 $path = dirname($_SERVER["SCRIPT_NAME"]);
 $path = str_replace('/ndxzstudio', '', $path);

@@ -22,10 +22,44 @@ class System extends Router
 		$this->tabs = $this->default['system_admin'];
 	}
 	
+	// submits that change the site as a whole, or other users: administrators only
+	public $admin_submits = array('upd_user', 'upd_settings', 'add_sec', 'edit_sec', 'del_sec',
+		'upd_profile', 'upd_ord', 'upd_tsettings', 'upd_backup', 'upd_jxbackup', 'upd_jxcode',
+		'upd_options', 'add_user', 'del_user', 'deact_user', 'sendlogin', 'add_alt', 'upd_alt',
+		'del_alt', 'upd_plugins_edit', 'upd_format_edit', 'upd_theme', 'del_tag', 'merge_tag',
+		'edit_tag', 'clear_dimgs');
+
+	// values of $_POST['x'] of upd_jxs that change the site as a whole
+	public $admin_jxs = array('subdir', 'passwords', 'templates', 'stats', 'editor', 'addasset',
+		'delasset', 'assets', 'reset_stats', 'resize');
+
 	public function _submit()
 	{
+		// every submit in the list, not only the first one that posted() would pick
+		if (!$this->access->is_admin())
+		{
+			foreach ($this->admin_submits as $submit)
+			{
+				if (isset($_POST[$submit])) $this->forbidden();
+			}
+		}
+
 		// from $_POST to method
 		$this->posted($this, $this->submits);
+	}
+
+	// stop a request that the user is not allowed to make
+	public function forbidden()
+	{
+		http_response_code(403);
+		header('Content-type: text/plain; charset=utf-8');
+		exit('Not allowed');
+	}
+
+	// the pages and the handlers that change the site as a whole check this
+	public function require_admin()
+	{
+		if (!$this->access->is_admin()) $this->forbidden();
 	}
 	
 	public function page_extend()
@@ -43,6 +77,9 @@ class System extends Router
 		$ab_obj 	= $_POST['o'];
 		$ab_obj_id 	= (int) $_POST['i'];
 		$ab_var		= $_POST['v'];
+
+		// the abstracts of the site itself (id 0, object 'system') are for administrators
+		if (!$this->access->is_admin() && (($ab_obj === 'system') || ($ab_obj_id < 1))) $this->forbidden();
 		
 		// load abstracts class
 		$OBJ->lib_class('abstracts');
@@ -77,6 +114,7 @@ class System extends Router
 	
 	public function page_users()
 	{
+		$this->require_admin();
 		global $go, $default;
 		
 		if ($go['x'] == 'del') { $this->page_users_del(); }
@@ -191,7 +229,11 @@ class System extends Router
 		//$this->process_options($_POST['option']); exit;
 
 		// maybe have requireds?
-		$clean['pl_options'] = $this->process_options($_POST['option']);
+		$current = $this->db->fetchRecord("SELECT pl_options FROM ".PX."plugins WHERE pl_id = '" . (int) $this->go['id'] . "'");
+		$existing = ($current && $current['pl_options'] != '') ? unserialize($current['pl_options'], array('allowed_classes' => false)) : array();
+		if (!is_array($existing)) $existing = array();
+		
+		$clean['pl_options'] = $this->process_options($_POST['option'], $existing);
 		$clean['pl_options'] = serialize($clean['pl_options']);
 		
 		// update things
@@ -202,7 +244,7 @@ class System extends Router
 	}
 	
 	
-	public function process_options($options=array())
+	public function process_options($options=array(), $existing=array())
 	{
 		if (empty($options)) return '';
 		
@@ -211,7 +253,17 @@ class System extends Router
 			if (preg_match("/^md5_/i", $key))
 			{
 				$new_key = str_replace('md5_', '', $key);
-				$arr[$new_key] = md5(sha1(md5(sha1($option))));
+				
+				if ((string) $option === '')
+				{
+					// nothing typed: what is there stays
+					if (isset($existing[$new_key])) $arr[$new_key] = $existing[$new_key];
+				}
+				else
+				{
+					// a password is stored as a hash of password_hash()
+					$arr[$new_key] = password_hash((string) $option, PASSWORD_DEFAULT);
+				}
 			}
 			else
 			{
@@ -281,11 +333,15 @@ class System extends Router
 				$test = explode('.', strtolower($new_images['name']));
 				$thetype = array_pop($test);
 				$IMG->type = '.' . $thetype;
-				$IMG->filename = $this->access->prefs['user_name'] . '_' . $this->access->prefs['user_surname'] . '.' . $thetype;
+				
+				// the picture of a user is an image, and its name is made of safe characters only
+				$safe_name = preg_replace('/[^a-z0-9_-]/i', '', $this->access->prefs['user_name'] . '_' . $this->access->prefs['user_surname']);
+				if ($safe_name == '' || $safe_name == '_') $safe_name = 'user' . (int) $this->access->prefs['ID'];
+				$IMG->filename = $safe_name . '.' . $thetype;
 				$IMG->origname = $IMG->filename;
 
 				// if uploaded we can work with it
-				if (move_uploaded_file($new_images['temp'], $IMG->path . '/' . $IMG->filename)) 
+				if (in_array($thetype, $types, true) && move_uploaded_file($new_images['temp'], $IMG->path . '/' . $IMG->filename)) 
 				{
 					$IMG->image = $IMG->path . '/' . $IMG->filename;
 					$IMG->user_image();
@@ -300,8 +356,10 @@ class System extends Router
 		
 		if (isset($_POST['upd_delusrimg']) && $_POST['delusrimg'])
 		{
-			$del = ndxz_safe_path(DIRNAME . '/files/', $_POST['delusrimg']);
-			if ($del !== false) unlink($del);
+			// only the picture of the user themself
+			$del = ((string) $_POST['delusrimg'] === (string) $this->access->prefs['user_img']) ?
+				ndxz_safe_path(DIRNAME . '/files/', $_POST['delusrimg']) : false;
+			if ($del !== false && is_file($del)) unlink($del);
 			
 			$clean['user_img'] = '';
 			$this->db->updateArray(PX.'users', $clean, "ID='" . $this->access->prefs['ID'] . "'");
@@ -319,7 +377,7 @@ class System extends Router
 		
 		if (isset($_GET['flag']))
 		{
-			$body .= "<div style='background: red; color: white; padding: 18px; margin-bottom: 18px;'><strong>Required:</strong> Update your info and select a login/password set you can remember. The default login/password is index1/exhibit</div>\n";
+			$body .= "<div style='background: red; color: white; padding: 18px; margin-bottom: 18px;'><strong>Required:</strong> Update your info and select a login/password set you can remember. Until you do, the login is the one that the installer showed you (user index1).</div>\n";
 		}
 		
 		$body .= "<div class='c3 bg-grey corners'>\n";
@@ -905,8 +963,12 @@ class System extends Router
 			{
 				//print_r($out);
 				$body .= "<tr".row_color(" class='color'").">\n";
-				$host = parse_url($out['hit_referrer']);
-				$body .= td(href($host['host'], $out['hit_referrer'], "target='_new'"),"class='cell-doc'");
+				// a link only for a web address (a referrer is sent by the visitor's browser: it can be anything)
+				$ref = (string) $out['hit_referrer'];
+				$host = parse_url(html_entity_decode($ref, ENT_QUOTES, 'UTF-8'));
+				$body .= (preg_match('#^https?://#i', $ref) && !empty($host['host'])) ?
+					td(href(ndxz_esc($host['host']), ndxz_esc($ref), "target='_new' rel='noopener noreferrer'"),"class='cell-doc'") :
+					td(ndxz_esc($ref),"class='cell-doc'");
 				$body .= td($out['refer'],"class='cell-doc txt-right'");
 				$body .= "</tr>\n";
 				$i++;
@@ -1022,7 +1084,7 @@ class System extends Router
 			foreach($refers as $referrer) 
 			{
 				$body .= tr(
-					td($referrer['hit_referrer'],"width='90%' class='cell-doc'").
+					td(ndxz_esc($referrer['hit_referrer']),"width='90%' class='cell-doc'").
 					td($referrer['refer'],"width='10%' class='cell-mid'"),
 						row_color(" class='color'"));
 			}
@@ -1125,6 +1187,7 @@ class System extends Router
 	
 	public function page_override()
 	{
+		$this->require_admin();
 		global $go;
 
 		//if ($this->access->is_admin() == false) { system_redirect("?a=$go[a]"); }
@@ -1396,7 +1459,7 @@ var baseurl = '" . BASEURL . "';";
 		load_helpers(array('editortools', 'output'));
 		
 		$tag = $this->db->fetchRecord("SELECT * FROM ".PX."objects_prefs WHERE obj_ref_type='tag'");
-		$settings = unserialize($tag['obj_settings']);
+		$settings = unserialize($tag['obj_settings'], array('allowed_classes' => false));
 		
 		// if this format has an entry...
 		$check = $this->db->fetchRecord("SELECT * FROM ".PX."plugins 
@@ -1481,7 +1544,7 @@ var baseurl = '" . BASEURL . "';";
 			load_helpers(array('editortools', 'output'));
 
 			$tag = $this->db->fetchRecord("SELECT * FROM ".PX."objects_prefs WHERE obj_ref_type='tag'");
-			$settings = unserialize($tag['obj_settings']);
+			$settings = unserialize($tag['obj_settings'], array('allowed_classes' => false));
 
 			// +++++++++++++++++++++++++++++++++++++++++++++++++++
 
@@ -1523,7 +1586,7 @@ var baseurl = '" . BASEURL . "';";
 					foreach ($this->tag->tags as $tag)
 					{
 						$selected = ($go['id'] == $tag['tag_id']) ? " selected='selected'" : '';
-						$body .= "<option value='$tag[tag_id]'$selected>$tag[tag_name]</option>";
+						$body .= "<option value='" . (int) $tag['tag_id'] . "'$selected>" . ndxz_esc($tag['tag_name']) . "</option>";
 					}
 
 					$body .= "</select>";
@@ -1570,7 +1633,7 @@ var baseurl = '" . BASEURL . "';";
 		load_helpers(array('editortools', 'output'));
 		
 		$tag = $this->db->fetchRecord("SELECT * FROM ".PX."objects_prefs WHERE obj_ref_type='tag'");
-		$settings = unserialize($tag['obj_settings']);
+		$settings = unserialize($tag['obj_settings'], array('allowed_classes' => false));
 		
 		// ++++++++++++++++++++++++++++++++++++++++++++++++++++
 		
@@ -1650,7 +1713,7 @@ var baseurl = '" . BASEURL . "';";
 		// need to get the tag info directly
 		$tagged = $this->db->fetchRecord("SELECT * FROM ".PX."tags WHERE tag_id = '$go[id]'");
 		
-		$body .= "<h3 style='margin-bottom: 9px;'>Tag: $tagged[tag_name]</h3>\n";
+		$body .= "<h3 style='margin-bottom: 9px;'>Tag: " . ndxz_esc($tagged['tag_name']) . "</h3>\n";
 		
 		$body .= p(label("Merge Tag"));
 		
@@ -1668,7 +1731,7 @@ var baseurl = '" . BASEURL . "';";
 			{	
 				if ($tag['tag_id'] != $go['id'])
 				{
-					$body .= "<option value='$tag[tag_id]'>$tag[tag_name]</option>\n";
+					$body .= "<option value='" . (int) $tag['tag_id'] . "'>" . ndxz_esc($tag['tag_name']) . "</option>\n";
 				}
 			}
 			
@@ -1728,7 +1791,7 @@ var baseurl = '" . BASEURL . "';";
 		// need to get the tag info directly
 		$tagged = $this->db->fetchRecord("SELECT * FROM ".PX."tags WHERE tag_id = '$go[id]'");
 		
-		$body .= "<h3 style='margin-bottom: 9px;'>" . $this->lang->word('Tagged:') . " $tagged[tag_name]</h3>\n";
+		$body .= "<h3 style='margin-bottom: 9px;'>" . $this->lang->word('Tagged:') . " " . ndxz_esc($tagged['tag_name']) . "</h3>\n";
 		
 		$body .= "<p style='margin-bottom: 12px;'>";
 		//$body .= "<a href='?a=system&q=showuntag&id=$go[id]'>" . $this->lang->word('Show Untagged') . "</a> ";
@@ -1770,7 +1833,7 @@ var baseurl = '" . BASEURL . "';";
 		// need to get the tag info directly
 		$tagged = $this->db->fetchRecord("SELECT * FROM ".PX."tags WHERE tag_id = '$go[id]'");
 		
-		$body .= "<h3 style='margin-bottom: 9px;'>" . $this->lang->word('UnTagged:') . " $tagged[tag_name]</h3>\n";
+		$body .= "<h3 style='margin-bottom: 9px;'>" . $this->lang->word('UnTagged:') . " " . ndxz_esc($tagged['tag_name']) . "</h3>\n";
 		
 		$body .= "<p style='margin-bottom: 12px;'><a href='?a=system&q=showtag&id=$go[id]'>" . $this->lang->word('Show Tagged') . "</a> <span>" . $this->lang->word('Click thumbnail(s) below to automatically tag file') . "</span></p>";
 		
@@ -2491,7 +2554,7 @@ var baseurl = '" . BASEURL . "';";
 
 		// let's unpack our options builder
 		// look into this stripslashes problem later..
-		$build = ($rs['pl_options'] == '') ? array() : unserialize(stripslashes($rs['pl_options']));
+		$build = ($rs['pl_options'] == '') ? array() : unserialize(stripslashes($rs['pl_options']), array('allowed_classes' => false));
 		$opt = $rs['pl_options_build'];
 		
 		//echo DIRNAME . '/ndxzsite/' . $OBJ->vars->settings['obj_theme'] . '/' . $rs['pl_file']; exit;
@@ -2581,7 +2644,7 @@ var baseurl = '" . BASEURL . "';";
 
 		// let's unpack our options builder
 		// look into this stripslashes problem later..
-		$build = ($rs['pl_options'] == '') ? array() : unserialize(stripslashes($rs['pl_options']));
+		$build = ($rs['pl_options'] == '') ? array() : unserialize(stripslashes($rs['pl_options']), array('allowed_classes' => false));
 		$opt = $rs['pl_options_build'];
 		
 		//echo DIRNAME . '/ndxzsite/' . $OBJ->vars->settings['obj_theme'] . '/' . $rs['pl_file']; exit;
@@ -2673,7 +2736,7 @@ var baseurl = '" . BASEURL . "';";
 
 		// let's unpack our options builder
 		// look into this stripslashes problem later..
-		$build = ($rs['pl_options'] == '') ? array() : unserialize(stripslashes($rs['pl_options']));
+		$build = ($rs['pl_options'] == '') ? array() : unserialize(stripslashes($rs['pl_options']), array('allowed_classes' => false));
 		$opt = $rs['pl_options_build'];
 		
 		//echo DIRNAME . '/ndxzsite/' . $OBJ->vars->settings['obj_theme'] . '/' . $rs['pl_file']; exit;
@@ -2761,7 +2824,7 @@ var baseurl = '" . BASEURL . "';";
 		
 		// let's unpack our options builder
 		// look into this stripslashes problem later..
-		$build = ($rs['pl_options'] == '') ? array() : unserialize(stripslashes($rs['pl_options']));
+		$build = ($rs['pl_options'] == '') ? array() : unserialize(stripslashes($rs['pl_options']), array('allowed_classes' => false));
 		$opt = $rs['pl_options_build'];
 		
 		//echo DIRNAME . '/ndxzsite/' . $OBJ->vars->settings['obj_theme'] . '/' . $rs['pl_file']; exit;
@@ -3439,6 +3502,16 @@ var ide = '$go[id]';";
 		{
 			$clean['media_file'] = basename((string) $_GET['x']);
 			$clean['media_mime'] = strtolower(pathinfo($clean['media_file'], PATHINFO_EXTENSION));
+			
+			// this is a link (a GET): it can only add a file that is already in the files folder
+			// and is of a type that can be uploaded
+			$known_types = array_merge($default['images'], $default['media'], $default['sound'], $default['files'], $default['flash']);
+			if (!in_array($clean['media_mime'], $known_types, true) || (ndxz_safe_path(DIRNAME . '/files/', $clean['media_file']) === false))
+			{
+				system_redirect("?a=$go[a]&q=files");
+				exit;
+			}
+
 			$clean['media_udate'] = getNow();
 			$clean['media_uploaded'] = $clean['media_udate'];
 			
@@ -3478,7 +3551,7 @@ var ide = '$go[id]';";
 		else
 		{
 			$body = "<div style='width: 265px; float: left;'>\n";
-			$body .= "<h2>$rs[media_file]</h2>\n";
+			$body .= "<h2>" . ndxz_esc($rs['media_file']) . "</h2>\n";
 			$body .= br();
 
 			$body .= ips($this->lang->word('image title'), 'input', 'media_title', $rs['media_title'], "maxlength='35'", 'text');
@@ -3862,11 +3935,15 @@ $('#mformpop').fileupload('option' ,{ maxNumberOfFiles: 1, acceptFileTypes: /((p
 		// the record
 		$rs = $this->db->fetchRecord("SELECT * FROM ".PX."media WHERE media_id = '$go[id]'");
 			
+		// every value of the record that is printed below is escaped
+		$re = array();
+		foreach ((array) $rs as $k => $v) $re[$k] = ndxz_esc($v);
+
 		$title = ($rs['media_file_replace'] != '') ? $rs['media_file_replace'] : $rs['media_file'];
 		
-		$mimer = "<span style='color: #fff; padding: 2px; font-size: 8px; text-transform: uppercase;' class='file-$rs[media_mime]'>$rs[media_mime]</span> ";
+		$mimer = "<span style='color: #fff; padding: 2px; font-size: 8px; text-transform: uppercase;' class='file-$re[media_mime]'>$re[media_mime]</span> ";
 
-		$this->template->pop_location = $mimer . $title;
+		$this->template->pop_location = $mimer . ndxz_esc($title);
 		$this->template->pop_links[] = array($this->lang->word('back'), "?a=system&q=showtag&id=" . (int) $_GET['tag'] . "");
 		$this->template->pop_links[] = array($this->lang->word('close'), '#', "onclick=\"parent.faceboxClose(); return false;\"");
 
@@ -3895,21 +3972,21 @@ var ide = '$go[id]';";
 			{
 				$body = "<div style='width:125px; float:left;'>&nbsp;\n";
 				$body .= "<div style='width: 100px; height: 75px; background: #ccc;'>&nbsp;</div><br />";
-				$body .= "<a href='" . BASEURL . BASEFILES . "/$rs[media_file]' target='_new'>" . $this->lang->word('view source file') . "</a></div>\n";
+				$body .= "<a href='" . BASEURL . BASEFILES . "/$re[media_file]' target='_new'>" . $this->lang->word('view source file') . "</a></div>\n";
 				$body .= "</div>\n";
 			}
 			else
 			{
 				$body = "<div style='width:125px; float:left;'>\n";
 				
-				//$body .= "<img src='" . BASEURL . GIMGS . "/th-$rs[media_ref_id]_$rs[media_thumb]' width='100' /><br /><br /><a href='?a=$go[a]&q=detach&id=$rs[media_id]'>" . $this->lang->word('detach cover') . "</a><br /><br />\n";
-				$body .= "<img src='" . BASEURL . GIMGS . "/th-$rs[media_ref_id]_$rs[media_thumb]' width='100' /><br /><br />\n";
-				$body .= "<a href='" . BASEURL . BASEFILES . "/$rs[media_file]' target='_new'>" . $this->lang->word('view source file') . "</a></div>\n";
+				//$body .= "<img src='" . BASEURL . GIMGS . "/th-$re[media_ref_id]_$re[media_thumb]' width='100' /><br /><br /><a href='?a=$go[a]&q=detach&id=$re[media_id]'>" . $this->lang->word('detach cover') . "</a><br /><br />\n";
+				$body .= "<img src='" . BASEURL . GIMGS . "/th-$re[media_ref_id]_$re[media_thumb]' width='100' /><br /><br />\n";
+				$body .= "<a href='" . BASEURL . BASEFILES . "/$re[media_file]' target='_new'>" . $this->lang->word('view source file') . "</a></div>\n";
 			}
 		}
 		else // if it's a picture!
 		{
-			$insert = "<br /><br /><a href='#' onClick=\"parent.ModInsGimg('$rs[media_ref_id]_$rs[media_file]', '', '');return false;\" class='inserter'>Insert image</a>";
+			$insert = "<br /><br /><a href='#' onClick=\"parent.ModInsGimg(" . ndxz_js($rs['media_ref_id'] . '_' . $rs['media_file']) . ", '', '');return false;\" class='inserter'>Insert image</a>";
 			
 			$body = "<div style='width:125px; float:left;'>\n";
 			
@@ -3917,16 +3994,16 @@ var ide = '$go[id]';";
 			if ($rs['media_thumb'] != '')
 			{
 				// the uploaded image
-				$body .= "<img src='" . BASEURL . GIMGS . "/th-$rs[media_ref_id]_$rs[media_file]' width='100' /><br /><br />\n";
+				$body .= "<img src='" . BASEURL . GIMGS . "/th-$re[media_ref_id]_$re[media_file]' width='100' /><br /><br />\n";
 				// cover art
-				//$body .= "<img src='" . BASEURL . GIMGS . "/th-$rs[media_ref_id]_$rs[media_thumb]' width='100' /><br /><br /><a href='?a=$go[a]&q=detach&id=$rs[media_id]'>" . $this->lang->word('detach cover') . "</a><br /><br />\n";
+				//$body .= "<img src='" . BASEURL . GIMGS . "/th-$re[media_ref_id]_$re[media_thumb]' width='100' /><br /><br /><a href='?a=$go[a]&q=detach&id=$re[media_id]'>" . $this->lang->word('detach cover') . "</a><br /><br />\n";
 			}
 			else // cover art! AND, it has an actual image too!
 			{
-				$body .= "<img src='" . BASEURL . GIMGS . "/th-$rs[media_ref_id]_$rs[media_file]' width='100' /><br /><br />\n";
+				$body .= "<img src='" . BASEURL . GIMGS . "/th-$re[media_ref_id]_$re[media_file]' width='100' /><br /><br />\n";
 			}
 			
-			$body .= "<a href='" . BASEURL . GIMGS . "/$rs[media_file]' target='_new'>" . $this->lang->word('view source file') . "</a></div>\n";
+			$body .= "<a href='" . BASEURL . GIMGS . "/$re[media_file]' target='_new'>" . $this->lang->word('view source file') . "</a></div>\n";
 		}
 		
 		if ($rs['media_mime'] == 'url')
@@ -3979,11 +4056,15 @@ var ide = '$go[id]';";
 			// the record
 			$rs = $this->db->fetchRecord("SELECT * FROM ".PX."media WHERE media_id = '$go[id]'");
 				
+			// every value of the record that is printed below is escaped
+			$re = array();
+			foreach ((array) $rs as $k => $v) $re[$k] = ndxz_esc($v);
+
 			$title = ($rs['media_file_replace'] != '') ? $rs['media_file_replace'] : $rs['media_file'];
 			
-			$mimer = "<span style='color: #fff; padding: 2px; font-size: 8px; text-transform: uppercase;' class='file-$rs[media_mime]'>$rs[media_mime]</span> ";
+			$mimer = "<span style='color: #fff; padding: 2px; font-size: 8px; text-transform: uppercase;' class='file-$re[media_mime]'>$re[media_mime]</span> ";
 
-			$this->template->pop_location = $mimer . $title;
+			$this->template->pop_location = $mimer . ndxz_esc($title);
 			$this->template->pop_links[] = array($this->lang->word('close'), '#', "onclick=\"parent.faceboxClose(); return false;\"");
 
 			$this->template->js[] = "jquery.js";
@@ -4011,26 +4092,26 @@ var ide = '$go[id]';";
 				if ($rs['media_thumb'] == '')
 				{
 					$body .= "<div class='col25'>$np\n";
-					$body .= "<a href='?a=$go[a]&q=thumb&id=$rs[media_ref_id]&x=coverart&xid=$rs[media_id]'>" . $this->lang->word('attach cover') . "</a><br /><br />";
+					$body .= "<a href='?a=$go[a]&q=thumb&id=$re[media_ref_id]&x=coverart&xid=$re[media_id]'>" . $this->lang->word('attach cover') . "</a><br /><br />";
 					$body .= href($this->lang->word('Insert file'), '#', plugin_insert($rs) . " class='inserter'");
 					$body .= "</div>\n";
 				}
 				else
 				{
-					$insert = "<br /><br /><a href='#' onClick=\"parent.ModInsGimg('$rs[media_ref_id]_$rs[media_thumb]', '', '');return false;\" class='inserter'>Insert image</a>";
+					$insert = "<br /><br /><a href='#' onClick=\"parent.ModInsGimg(" . ndxz_js($rs['media_ref_id'] . '_' . $rs['media_thumb']) . ", '', '');return false;\" class='inserter'>Insert image</a>";
 					
 					$media = "<br />" . href($this->lang->word('Insert file'), '#', plugin_insert($rs) . " class='inserter'");
 					
 					$body .= "<div class='col25'>$np\n";
 					
-					$body .= "<img src='" . BASEURL . GIMGS . "/th-$rs[media_ref_id]_$rs[media_thumb]' width='100' /><br /><br /><a href='?a=$go[a]&q=detach&id=$rs[media_id]'>" . $this->lang->word('detach cover') . "</a><br /><br />\n";
+					$body .= "<img src='" . BASEURL . GIMGS . "/th-$re[media_ref_id]_$re[media_thumb]' width='100' /><br /><br /><a href='?a=$go[a]&q=detach&id=$re[media_id]'>" . $this->lang->word('detach cover') . "</a><br /><br />\n";
 					
-					$body .= "<a href='" . BASEURL . BASEFILES . "/$rs[media_file]' target='_new'>" . $this->lang->word('view source file') . "</a>$insert $media</div>\n";
+					$body .= "<a href='" . BASEURL . BASEFILES . "/$re[media_file]' target='_new'>" . $this->lang->word('view source file') . "</a>$insert $media</div>\n";
 				}
 			}
 			else // if it's a picture!
 			{
-				$insert = "<br /><br /><a href='#' onClick=\"parent.ModInsGimg('$rs[media_ref_id]_$rs[media_file]', '', '');return false;\" class='inserter'>" . $this->lang->word('Insert image') . "</a>";
+				$insert = "<br /><br /><a href='#' onClick=\"parent.ModInsGimg(" . ndxz_js($rs['media_ref_id'] . '_' . $rs['media_file']) . ", '', '');return false;\" class='inserter'>" . $this->lang->word('Insert image') . "</a>";
 				
 				//$body = "<div style='width:125px; float:left;'>$np\n";
 				$body .= "<div class='col25'>$np\n";
@@ -4039,17 +4120,17 @@ var ide = '$go[id]';";
 				if ($rs['media_thumb'] != '')
 				{
 					// the uploaded image
-					$body .= "<img src='" . BASEURL . GIMGS . "/th-$rs[media_ref_id]_$rs[media_file]' width='100' /><br /><br />\n";
+					$body .= "<img src='" . BASEURL . GIMGS . "/th-$re[media_ref_id]_$re[media_file]' width='100' /><br /><br />\n";
 					// cover art
-					$body .= "<img src='" . BASEURL . GIMGS . "/th-$rs[media_ref_id]_$rs[media_thumb]' width='100' /><br /><br /><a href='?a=$go[a]&q=detach&id=$rs[media_id]'>" . $this->lang->word('detach cover') . "</a><br /><br />\n";
+					$body .= "<img src='" . BASEURL . GIMGS . "/th-$re[media_ref_id]_$re[media_thumb]' width='100' /><br /><br /><a href='?a=$go[a]&q=detach&id=$re[media_id]'>" . $this->lang->word('detach cover') . "</a><br /><br />\n";
 				}
 				else // cover art! AND, it has an actual image too!
 				{
-					$body .= "<img src='" . BASEURL . GIMGS . "/th-$rs[media_ref_id]_$rs[media_file]' width='100' /><br /><br />\n";
-					$body .= "<a href='?a=$go[a]&q=thumb&id=$rs[media_ref_id]&x=coverart&xid=$rs[media_id]'>" . $this->lang->word('attach cover') . "</a><br /><br />";
+					$body .= "<img src='" . BASEURL . GIMGS . "/th-$re[media_ref_id]_$re[media_file]' width='100' /><br /><br />\n";
+					$body .= "<a href='?a=$go[a]&q=thumb&id=$re[media_ref_id]&x=coverart&xid=$re[media_id]'>" . $this->lang->word('attach cover') . "</a><br /><br />";
 				}
 				
-				$body .= "<a href='" . BASEURL . GIMGS . "/$rs[media_file]' target='_new'>" . $this->lang->word('view source file') . "</a>$insert</div>\n";
+				$body .= "<a href='" . BASEURL . GIMGS . "/$re[media_file]' target='_new'>" . $this->lang->word('view source file') . "</a>$insert</div>\n";
 			}
 
 			//$body .= "<div style='width:275px; float:left;'>\n";
@@ -4079,8 +4160,8 @@ var ide = '$go[id]';";
 			if (in_array($rs['media_mime'], array_merge($default['media'], $default['services'], $default['flash'])))
 			{
 				$body .= "<p>\n";
-				$body .= "<label>" . $this->lang->word('Width') . "</label> <input type='text' name='media_x' value='$rs[media_x]' style='width: 35px; display: inline;' maxlength='4' />\n";
-				$body .= " &nbsp;&nbsp;<label>" . $this->lang->word('Height') . "</label> <input type='text' name='media_y' value='$rs[media_y]' style='width: 35px; display: inline;' maxlength='4' />\n";
+				$body .= "<label>" . $this->lang->word('Width') . "</label> <input type='text' name='media_x' value='$re[media_x]' style='width: 35px; display: inline;' maxlength='4' />\n";
+				$body .= " &nbsp;&nbsp;<label>" . $this->lang->word('Height') . "</label> <input type='text' name='media_y' value='$re[media_y]' style='width: 35px; display: inline;' maxlength='4' />\n";
 				$body .= "</p>\n";
 			}
 			
@@ -4369,8 +4450,12 @@ var ide = '$go[id]';";
 		if ($OBJ->hook->registered_hook('pre_load')) $OBJ->hook->do_action('pre_load');
 		
 		// time for some action
-		$template = (file_exists(DIRNAME . '/ndxzsite/' . $OBJ->vars->exhibit['obj_theme'] . '/' . $OBJ->vars->exhibit['template'])) ? $OBJ->vars->exhibit['template'] : 'index.php';
-		$filename = DIRNAME . '/ndxzsite/' . $OBJ->vars->exhibit['obj_theme'] . '/' . $template;
+		// the theme and the template are names inside ndxzsite, as on the front end
+		$theme = preg_replace('/[^a-z0-9_.-]/i', '', (string) $OBJ->vars->exhibit['obj_theme']);
+		$template = preg_replace('/[^a-z0-9_.-]/i', '', (string) $OBJ->vars->exhibit['template']);
+		$filename = ndxz_safe_subpath(DIRNAME . '/ndxzsite/', $theme . '/' . $template);
+		if ($filename === false) $filename = ndxz_safe_subpath(DIRNAME . '/ndxzsite/', $theme . '/index.php');
+		if ($filename === false) $filename = ndxz_safe_subpath(DIRNAME . '/ndxzsite/', 'default/index.php');
 		$contents = (string) @file_get_contents($filename);
 		
 		//echo 'here';
@@ -4529,8 +4614,7 @@ var ide = '$go[id]';";
 		
 		// need to clean it up...unencode...
 		load_module_helper('files', $go['a']);
-		$clean['tag_name'] = utf8Urldecode($_POST['tag_name']);
-		$clean['tag_name'] = str_replace(' ', '_', trim($clean['tag_name']));
+		$clean['tag_name'] = ndxz_tag_name(utf8Urldecode($_POST['tag_name']));
 
 		$this->db->updateArray(PX.'tags', $clean, "tag_id='$go[id]'");
 		
@@ -4720,7 +4804,7 @@ var ide = '$go[id]';";
 		
 		$go['type'] = getURI('q', 'site', 'alpha', 15);
 		
-		$site = unserialize($this->access->settings['site_vars']);
+		$site = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 		
 		// this doesn't really work all that well because of a scope issue
 		if ($this->hook->registered_hook('add_system_tab')) 
@@ -4882,17 +4966,22 @@ var ide = '$go[id]';";
 	{
 		global $go;
 		
-		$clean['obj_settings'] = serialize($_POST['tag']);
-		
 		$processor =& load_class('processor', TRUE, 'lib');
 		
-		$temp['section_id'] 	= $_POST['tag']['section_id'];
-		$temp['template'] 		= $_POST['tag']['template'];
-		$temp['thumbs'] 		= $_POST['tag']['thumbs'];
-		$temp['thumbs_shape'] 	= $_POST['tag']['thumbs_shape'];
-		$temp['format'] 		= $_POST['tag']['format'];
-		$temp['break'] 			= $_POST['tag']['break'];
-		$temp['titling'] 		= $_POST['tag']['titling'];
+		$tag = (isset($_POST['tag']) && is_array($_POST['tag'])) ? $_POST['tag'] : array();
+		$name = function ($v) { return preg_replace('/[^a-z0-9_.-]/i', '', (string) (is_array($v) ? '' : $v)); };
+		$int = function ($v) { return (int) (is_array($v) ? 0 : $v); };
+		
+		$temp['section_id'] 	= $int(isset($tag['section_id']) ? $tag['section_id'] : 0);
+		$temp['template'] 		= $name(isset($tag['template']) ? $tag['template'] : '');
+		$temp['thumbs'] 		= $int(isset($tag['thumbs']) ? $tag['thumbs'] : 0);
+		$temp['thumbs_shape'] 	= $int(isset($tag['thumbs_shape']) ? $tag['thumbs_shape'] : 0);
+		$temp['format'] 		= $name(isset($tag['format']) ? $tag['format'] : '');
+		$temp['break'] 			= $int(isset($tag['break']) ? $tag['break'] : 0);
+		$temp['titling'] 		= $int(isset($tag['titling']) ? $tag['titling'] : 0);
+		
+		// the settings are saved with the typed values
+		$clean['obj_settings'] = serialize($temp);
 
 		if ($processor->check_errors())
 		{
@@ -4910,7 +4999,7 @@ var ide = '$go[id]';";
 			$this->db->updateArray(PX.'objects', $temp, "object='tag'");
 			
 			// update paths
-			if ($temp['section_id'] != $_POST['h_secid']) $this->update_tag_paths($_POST['h_secid'], $temp['section_id']);
+			if ($temp['section_id'] != (int) $_POST['h_secid']) $this->update_tag_paths((int) $_POST['h_secid'], $temp['section_id']);
 			//$this->update_tag_paths($_POST['h_secid'], $temp['section']);
 			
 			// send an update notice
@@ -4927,6 +5016,7 @@ var ide = '$go[id]';";
 	{
 		// get records
 		$old = (int) $old;
+		$new = (int) $new;
 		
 		$rs = $this->db->fetchArray("SELECT id, url, sec_path 
 			FROM ".PX."objects 
@@ -4942,8 +5032,10 @@ var ide = '$go[id]';";
 		{
 			foreach ($rs as $do)
 			{
-				$older = str_replace('/', '\/', $old['sec_path']); // prep for preg_replace
-				$tmp['url'] = preg_replace("/^$older/", $do['sec_path'], $do['url']);
+				// replace the old start of the path with the new one (a plain string, not a pattern)
+				$older = (string) $old['sec_path'];
+				$tmp['url'] = ($older !== '' && strncmp($do['url'], $older, strlen($older)) === 0) ?
+					$do['sec_path'] . substr($do['url'], strlen($older)) : $do['url'];
 				$this->db->updateArray(PX.'objects', $tmp, "id='$do[id]' AND object='tag'");
 			}
 		}
@@ -5082,6 +5174,7 @@ var ide = '$go[id]';";
 	
 	public function page_jxbackup()
 	{
+		$this->require_admin();
 		// validate this - only allow theme/asset files, never config or PHP
 		$name = (string) $_GET['edit'];
 		$ext = strtolower(pathinfo(basename($name), PATHINFO_EXTENSION));
@@ -5297,6 +5390,9 @@ var ide = '$go[id]';";
 			)
 		*/
 		
+		// the abstracts of the site itself (id 0, object 'system') are for administrators
+		if (!$this->access->is_admin() && (($_POST['t'] === 'system') || ((int) $_POST['id'] < 1))) $this->forbidden();
+
 		// validate the inputs!
 		$OBJ->abstracts->abstract_check($_POST['v'], $_POST['x'], $_POST['t'], $_POST['id']);
 		
@@ -5308,6 +5404,9 @@ var ide = '$go[id]';";
 	{
 		$clean['id'] = (int) $_POST['id'];
 
+		// the switches of the site as a whole
+		if (in_array($_POST['x'], $this->admin_jxs, true)) $this->require_admin();
+
 		switch ($_POST['x']) {
 		case 'subdir':
 			if ($_POST['v'] == 'add')
@@ -5317,9 +5416,11 @@ var ide = '$go[id]';";
 				$OBJ->lib_class('subdirs');
 				$OBJ->subdirs->secid = $clean['id'];
 				$OBJ->subdirs->get_section_info();
-				$OBJ->subdirs->new_title = $_POST['t'];
-				$OBJ->subdirs->new_dir = $_POST['d'];
+				$OBJ->subdirs->new_title = trim(strip_tags((string) $_POST['t']));
+				// a folder name: letters, digits and _ - . / only
+				$OBJ->subdirs->new_dir = trim(str_replace('..', '', preg_replace('#[^A-Za-z0-9_./-]#', '', (string) $_POST['d'])), '/');
 				$OBJ->subdirs->input_flag = $_POST['f'];
+				if ($OBJ->subdirs->new_dir == '' || $OBJ->subdirs->new_title == '') { echo $OBJ->subdirs->getSubs($clean['id']); exit; }
 				
 				load_helpers( array('output', 'romanize') );
 				$folder_name = load_class('publish', TRUE, 'lib');
@@ -5356,7 +5457,7 @@ var ide = '$go[id]';";
 				$OBJ->lib_class('subdirs');
 				$OBJ->subdirs->secid = (int) $_POST['sid'];
 				$OBJ->subdirs->get_section_info();
-				$OBJ->subdirs->new_title = $_POST['t'];
+				$OBJ->subdirs->new_title = trim(strip_tags((string) $_POST['t']));
 				$OBJ->subdirs->new_dir = $_POST['d'];
 				$OBJ->subdirs->old_dir = $_POST['old'];
 				$OBJ->subdirs->new_id = (int) $_POST['id'];
@@ -5533,7 +5634,7 @@ var ide = '$go[id]';";
 				$out = href('on', '#', "class='t-on' onclick=\"do_settings('passwords'); return false;\" title='on'");
 				
 				// update site vars
-				$end = unserialize($this->access->settings['site_vars']);
+				$end = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 				$end['site_passwords'] = 1;
 			}
 			else
@@ -5541,7 +5642,7 @@ var ide = '$go[id]';";
 				$out = href('off', '#', "class='t-off' onclick=\"do_settings('passwords'); return false;\" title='off'");
 				
 				// update site vars
-				$end = unserialize($this->access->settings['site_vars']);
+				$end = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 				$end['site_passwords'] = 0;
 			}
 			
@@ -5660,7 +5761,7 @@ var ide = '$go[id]';";
 					$out = href('on', '#', "class='t-on' onclick=\"do_settings('atags'); return false;\" title='on'");
 
 					// update site vars
-					$end = unserialize($this->access->settings['site_vars']);
+					$end = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 					$end['site_tags'] = 1;
 				}
 				else
@@ -5668,7 +5769,7 @@ var ide = '$go[id]';";
 					$out = href('off', '#', "class='t-off' onclick=\"do_settings('atags'); return false;\" title='off'");
 
 					// update site vars
-					$end = unserialize($this->access->settings['site_vars']);
+					$end = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 					$end['site_tags'] = 0;
 				}
 
@@ -5685,7 +5786,7 @@ var ide = '$go[id]';";
 				$out = href('on', '#', "class='t-on' onclick=\"do_settings('templates'); return false;\" title='on'");
 
 				// update site vars
-				$end = unserialize($this->access->settings['site_vars']);
+				$end = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 				$end['site_templates'] = 1;
 			}
 			else
@@ -5693,7 +5794,7 @@ var ide = '$go[id]';";
 				$out = href('off', '#', "class='t-off' onclick=\"do_settings('templates'); return false;\" title='off'");
 
 				// update site vars
-				$end = unserialize($this->access->settings['site_vars']);
+				$end = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 				$end['site_templates'] = 0;
 			}
 
@@ -5710,7 +5811,7 @@ var ide = '$go[id]';";
 					$out = href('on', '#', "class='t-on' onclick=\"do_settings('stats'); return false;\" title='on'");
 
 					// update site vars
-					$end = unserialize($this->access->settings['site_vars']);
+					$end = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 					$end['site_stats'] = 1;
 				}
 				else
@@ -5718,7 +5819,7 @@ var ide = '$go[id]';";
 					$out = href('off', '#', "class='t-off' onclick=\"do_settings('stats'); return false;\" title='off'");
 
 					// update site vars
-					$end = unserialize($this->access->settings['site_vars']);
+					$end = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 					$end['site_stats'] = 0;
 				}
 
@@ -5736,7 +5837,7 @@ var ide = '$go[id]';";
 				$out = href('on', '#', "class='t-on' onclick=\"do_settings('editor'); return false;\" title='on'");
 
 				// update site vars
-				$end = unserialize($this->access->settings['site_vars']);
+				$end = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 				$end['site_editor'] = 1;
 			}
 			else
@@ -5744,7 +5845,7 @@ var ide = '$go[id]';";
 				$out = href('off', '#', "class='t-off' onclick=\"do_settings('editor'); return false;\" title='off'");
 
 				// update site vars
-				$end = unserialize($this->access->settings['site_vars']);
+				$end = unserialize($this->access->settings['site_vars'], array('allowed_classes' => false));
 				$end['site_editor'] = 0;
 			}
 
@@ -5778,8 +5879,7 @@ var ide = '$go[id]';";
 			
 			// need to clean it up...unencode...
 			load_module_helper('files', $go['a']);
-			$clean['tag_name'] = utf8Urldecode($clean['tag_name']);
-			$clean['tag_name'] = str_replace(' ', '_', trim($clean['tag_name']));
+			$clean['tag_name'] = ndxz_tag_name(utf8Urldecode($clean['tag_name']));
 
 			$this->db->updateArray(PX.'tags', $clean, "tag_id='$tmp[tag_id]'");
 			
@@ -6068,7 +6168,7 @@ var ide = '$go[id]';";
 		
 		// need to get some preferences
 		$rsa = $this->db->selectArray(PX . 'objects_prefs', array('obj_ref_type' => 'tag'), 'record');
-		$this->settings = unserialize($rsa['obj_settings']);
+		$this->settings = unserialize($rsa['obj_settings'], array('allowed_classes' => false));
 		
 		$rs = $this->db->selectArray(PX . 'sections', array('secid' => $this->settings['section_id']), 'record');
 			
@@ -6124,8 +6224,8 @@ var ide = '$go[id]';";
 		
 		// need to get some preferences and settings
 		$settings = $OBJ->db->fetchRecord("SELECT * FROM ".PX."objects_prefs WHERE obj_ref_type = 'tag'");
-		$tag_vars = unserialize($settings['obj_settings']);
-		$section = $OBJ->db->fetchRecord("SELECT sec_path FROM ".PX."sections WHERE secid = '$tag_vars[section_id]'");
+		$tag_vars = unserialize($settings['obj_settings'], array('allowed_classes' => false));
+		$section = $OBJ->db->fetchRecord("SELECT sec_path FROM ".PX."sections WHERE secid = '" . (int) $tag_vars['section_id'] . "'");
 			
 		load_helper('output');
 		load_helper('romanize');
@@ -6190,7 +6290,8 @@ var ide = '$go[id]';";
 		{
 			// need to validate
 			// special validation for anything beginning with #
-			$clean['tag_name'] = str_replace(' ', '_', trim($tag));
+			$clean['tag_name'] = ndxz_tag_name($tag);
+			if ($clean['tag_name'] == '') continue;
 			$last = $this->db->insertArray(PX.'tags', $clean);
 			
 			// publish the page for them
@@ -6236,6 +6337,7 @@ var ide = '$go[id]';";
 	
 	public function page_users_edit()
 	{
+		$this->require_admin();
 		global $go, $default;
 		
 		$this->template->add_js('jquery.js');
@@ -6417,7 +6519,7 @@ var ide = '$go[id]';";
 		$body .= "Enclosed are your login details - you may change these after you login.\n\n";
 		$body .= "Login: $rs[userid]\n";
 		$body .= "Password: $temp[password]\n\n";
-		$body .= "URL: " . BASEURL . "/ndxzstudio/";
+		$body .= "URL: " . $this->access->mail_baseurl() . "/ndxzstudio/";
 
 		$mail =& load_class('mail', true, 'lib');
 
@@ -6483,8 +6585,8 @@ var ide = '$go[id]';";
 	{
 		global $go, $default;
 		
-		// can not delete user #1 or current user in use
-		if (($go['id'] != 1) || ($go['id'] == $this->access->prefs['ID'])) $this->db->deleteArray(PX.'users', "ID='$go[id]'");
+		// can not delete user #1 or the user that is logged in
+		if (((int) $go['id'] != 1) && ((int) $go['id'] != (int) $this->access->prefs['ID'])) $this->db->deleteArray(PX.'users', "ID='" . (int) $go['id'] . "'");
 		
 		// send to complete
 		system_redirect("?a=$go[a]&q=users");
@@ -6496,10 +6598,10 @@ var ide = '$go[id]';";
 	{
 		global $go, $default;
 		
-		// can not delete user #1
+		// can not deactivate user #1 or the user that is logged in
 		$clean['user_active'] = '0'; 
 		
-		if ($go['id'] != 1) $this->db->updateArray(PX.'users', $clean, "ID='".$go['id']."'");
+		if (((int) $go['id'] != 1) && ((int) $go['id'] != (int) $this->access->prefs['ID'])) $this->db->updateArray(PX.'users', $clean, "ID='" . (int) $go['id'] . "'");
 		
 		// send to complete
 		system_redirect("?a=$go[a]&q=users");
@@ -6512,6 +6614,9 @@ var ide = '$go[id]';";
 		
 		load_module_helper('files', $go['a']);
 		
+		// the first user (the owner of the site) can only be changed by themself
+		if (((int) $go['id'] == 1) && ((int) $this->access->prefs['ID'] != 1)) $this->forbidden();
+		
 		$p =& load_class('processor', TRUE, 'lib');
 	
 		$clean['user_name'] 	= $p->process('user_name', array('notags', 'reqNotEmpty'));
@@ -6519,18 +6624,14 @@ var ide = '$go[id]';";
 		$clean['email'] 		= $p->process('email', array('notags', 'reqNotEmpty'));
 		$clean['userid']		= $p->process('userid', array('notags', 'reqNotEmpty'));
 		
-		// initial user OR if user equals themself
-		if (($go['id'] != 1) || ($go['id'] == $this->access->prefs['ID']))
+		$clean['user_admin']	= $p->process('user_admin', array('notags', 'boolean', 'reqNotEmpty'));
+		$clean['user_active']	= $p->process('user_active', array('notags', 'boolean', 'reqNotEmpty'));
+		
+		// the primary user stays an active administrator, and nobody can lock themself out
+		if (((int) $go['id'] == 1) || ((int) $go['id'] == (int) $this->access->prefs['ID']))
 		{
-			$clean['user_admin']	= $p->process('user_admin', array('notags', 'boolean', 'reqNotEmpty'));
-			$clean['user_active']	= $p->process('user_active', array('notags', 'boolean', 'reqNotEmpty'));
-			
-			// can not deactivate primary user
-			if ($go['id'] == 1)
-			{
-				$clean['user_admin']	= 1;
-				$clean['user_active']	= 1;
-			}
+			$clean['user_admin']	= 1;
+			$clean['user_active']	= 1;
 		}
 
 		// deal with password stuff...
@@ -6726,6 +6827,7 @@ var ide = '$go[id]';";
 	
 	public function page_code()
 	{
+		$this->require_admin();
 		global $go, $default;
 		
 		$this->template->location = $this->lang->word('assets');

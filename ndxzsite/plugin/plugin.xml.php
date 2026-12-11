@@ -21,6 +21,8 @@ class xml
 		$rs = $OBJ->db->fetchArray("SELECT * FROM " . PX . "objects 
 			WHERE status = '1' 
 			AND hidden != '1' 
+			AND pwd = '' 
+			AND section_id NOT IN (SELECT secid FROM " . PX . "sections WHERE sec_pwd != '') 
 			ORDER BY pdate DESC
 			LIMIT " . $this->limit);
 
@@ -110,6 +112,8 @@ class xml
 		$rs = $OBJ->db->fetchArray("SELECT * FROM " . PX . "objects 
 			WHERE status = '1' 
 			AND hidden != '1' 
+			AND pwd = '' 
+			AND section_id NOT IN (SELECT secid FROM " . PX . "sections WHERE sec_pwd != '') 
 			ORDER BY pdate DESC
 			LIMIT " . $this->limit);
 

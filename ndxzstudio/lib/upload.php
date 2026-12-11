@@ -280,6 +280,15 @@ class Upload
         $file->size = intval($size);
         $file->type = $type;
         $error = $this->has_error($uploaded_file, $file, $error);
+        
+        // the name that the file is saved under (it can come from the X-File-Name header, not
+        // from the multipart form) must have an extension that can be uploaded
+        if (!$error)
+        {
+            $allowed = array_merge($default['images'], $default['media'], $default['sound'], $default['files']);
+            $file_ext = strtolower(pathinfo((string) $file->name, PATHINFO_EXTENSION));
+            if (!in_array($file_ext, $allowed, true)) $error = 'acceptFileTypes';
+        }
         if (!$error && $file->name) {
             //$file_path = $this->options['upload_dir'].$file->name;
 			// get 'mime' - the easy way
@@ -445,6 +454,8 @@ class Upload
         $json = json_encode($info);
         $redirect = isset($_REQUEST['redirect']) ?
             stripslashes($_REQUEST['redirect']) : null;
+        // only to a page of this site
+        if ($redirect && !preg_match('#^/(?!/)[^\r\n\\\\]*$#', $redirect)) $redirect = null;
         if ($redirect) {
             header('Location: '.sprintf($redirect, rawurlencode($json)));
             return;

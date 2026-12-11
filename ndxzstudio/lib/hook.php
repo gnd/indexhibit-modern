@@ -152,11 +152,11 @@ class Hook
 				if ($hook['pl_options'] != '')
 				{	
 					// easy way to move our variables around	
-					//$OBJ->hook->options[$hook['pl_function']][$hook['pl_order']] = unserialize($hook['pl_options']);
+					//$OBJ->hook->options[$hook['pl_function']][$hook['pl_order']] = unserialize($hook['pl_options'], array('allowed_classes' => false));
 					
 					// need to remove the ":"
 					$tmp = explode(':', $hook['pl_function']);
-					$OBJ->hook->options[$tmp[0]] = unserialize($hook['pl_options']);
+					$OBJ->hook->options[$tmp[0]] = unserialize($hook['pl_options'], array('allowed_classes' => false));
 				}
 			}
 		}
@@ -190,7 +190,7 @@ class Hook
 					// easy way to move our variables around
 					// need to remove the ":"
 					$tmp = explode(':', $hook['pl_function']);
-					$OBJ->hook->options[$tmp[0]] = unserialize($hook['pl_options']);
+					$OBJ->hook->options[$tmp[0]] = unserialize($hook['pl_options'], array('allowed_classes' => false));
 				}
 			}
 		}

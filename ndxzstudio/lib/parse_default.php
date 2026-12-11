@@ -215,38 +215,80 @@ class Parse_default
 		$args = array_map('trim', $args);
 		$args = $this->getArgs($args);
 
+		// A tag can only call a plugin: a class or a function that a plugin file defines
+		// (or the page class of the program, with the methods that templates use).
+		// The text of a page can hold tags, so a tag must never reach any other
+		// function or class of PHP.
+		$plugin_file = false;
+		
 		// we check first in the user plugin folder to see if there is an override
 		// template specific option
-		if (file_exists(DIRNAME . '/ndxzsite/' . $OBJ->vars->exhibit['obj_theme'] . '/plugin.' . $this->func . '.php'))
+		$theme = preg_replace('/[^a-z0-9_-]/i', '', (string) $OBJ->vars->exhibit['obj_theme']);
+		
+		if (($this->func != '') && ($theme != '') && file_exists(DIRNAME . '/ndxzsite/' . $theme . '/plugin.' . $this->func . '.php'))
 		{
-			include_once DIRNAME . '/ndxzsite/' . $OBJ->vars->exhibit['obj_theme'] . '/plugin.' . $this->func . '.php';
+			$plugin_file = DIRNAME . '/ndxzsite/' . $theme . '/plugin.' . $this->func . '.php';
 		}
-		else
+		elseif (($this->func != '') && file_exists(DIRNAME . '/ndxzsite/plugin/plugin.' . $this->func . '.php'))
 		{
-			if (file_exists(DIRNAME . '/ndxzsite/plugin/plugin.' . $this->func . '.php'))
-				include_once DIRNAME . '/ndxzsite/plugin/plugin.' . $this->func . '.php';
+			$plugin_file = DIRNAME . '/ndxzsite/plugin/plugin.' . $this->func . '.php';
 		}
+		
+		if ($plugin_file !== false) include_once $plugin_file;
+		
+		$method = trim($this->method);
 
+		if ($this->func == 'page')
+		{
+			// the page class of the program: only what a template calls
+			if (($method == '') || (strncmp($method, '_', 1) == 0) || in_array(strtolower($method), $this->page_blocked, true)) return;
+			
+			if (class_exists('page'))
+			{
+				$OBJ->dyn_class('page');
+			}
+			
+			if (class_exists('page') && isset($OBJ->page) && method_exists($OBJ->page, $method))
+			{
+				return call_user_func_array(array($OBJ->page, $method), $args);
+			}
+			
+			return;
+		}
+		
+		// not a plugin: nothing to call
+		if ($plugin_file === false) return;
+		
 		if (class_exists($this->func)) 
 		{
 			$tmp = $this->func;
+			
+			// the class has to come from the plugin file
+			if ((new ReflectionClass($tmp))->getFileName() !== realpath($plugin_file)) return;
+			
 			$OBJ->dyn_class($this->func);
 			
-			// only if it exists
-			if (method_exists($OBJ->$tmp, trim($this->method)))
+			// only if it exists, and not a magic method
+			if (($method != '') && (strncmp($method, '__', 2) != 0) && method_exists($OBJ->$tmp, $method))
 			{
-				return call_user_func_array(array($OBJ->$tmp, trim($this->method)), $args);
+				return call_user_func_array(array($OBJ->$tmp, $method), $args);
 			}
 		}	
 		elseif (function_exists($this->func))
 		{
+			// the function has to come from the plugin file
+			if ((new ReflectionFunction($this->func))->getFileName() !== realpath($plugin_file)) return;
+			
 			return call_user_func_array($this->func, $args);
 		}
-		else
-		{
-			return;
-		}
+		
+		return;
 	}
+
+	// methods of the page class that are not for the tags of a template or of a page
+	public $page_blocked = array('init_page', 'sysvar', 'changevar', 'makevar', 'load_plugin', 'getargs',
+		'add_jquery', 'add_prototype', 'add_jquery_onready', 'add_prototype_onready', 'add_lib_js',
+		'remove_lib_js', 'delay_load_last', 'get_imgs');
 
 	/**
 	* Returns parameters for function

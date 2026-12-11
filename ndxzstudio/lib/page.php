@@ -90,106 +90,20 @@ class Page
 		
 		$OBJ =& get_instance();
 		
-		// what about section passwords?
-		if ($OBJ->vars->exhibit['sec_pwd'] != '')
+		// the preview of the admin is not asked for a password
+		if (!empty($OBJ->vars->exhibit['cms'])) return;
+		
+		// the password of the section, then the one of the page (see password_protect)
+		$gates = array();
+		if ($OBJ->vars->exhibit['sec_pwd'] != '') $gates[] = array('ndxz_sec_' . $OBJ->vars->exhibit['secid'], (string) $OBJ->vars->exhibit['sec_pwd'], 'ndxz_sec_pwd', 'ndxz_sec_pwd_sbmt', 'sec_password');
+		if ($OBJ->vars->exhibit['pwd'] != '') $gates[] = array('ndxz_page_' . $OBJ->vars->exhibit['id'], (string) $OBJ->vars->exhibit['pwd'], 'ndxz_pwd', 'ndxz_pwd_sbmt', 'password');
+		
+		foreach ($gates as $gate)
 		{
-			$this->cached = false;
-	
-			$page = 'ndxz_sec_' . $OBJ->vars->exhibit['secid'];
-			
-			if (isset($_POST['ndxz_sec_pwd_sbmt']) && ($_POST['ndxz_hid'] == ''))
+			if ($this->password_gate($gate[0], $gate[1], $gate[2], $gate[3], $gate[4]) !== null)
 			{
-				// it matches the password
-				if (hash_equals(md5((string) $_POST['ndxz_sec_pwd']), md5((string) $OBJ->vars->exhibit['sec_pwd'])))
-				{
-					// set the cookie for one day
-					setcookie($page, md5((string) $_POST['ndxz_sec_pwd']), ndxz_auth_cookie_options(time()+3600*24));
-					
-					// do we need to do a redirect here then?
-					header('location:' . BASEURL . $OBJ->vars->exhibit['url']);
-				}
-				else // it does not
-				{
-					$this->protected = true;
-
-					$out = $this->sec_password();
-					$out .= "<p>Incorrect.</p>\n";
-					
-					$OBJ->page->exhibit['exhibit'] = $out;
-					$OBJ->page->exhibit['lib_css'][] = "security.css";
-					return;
-				}
-			}
-			elseif (isset($_COOKIE[$page]))
-			{	
-				// it doesn't match the password
-				if (!hash_equals((string) $_COOKIE[$page], md5((string) $OBJ->vars->exhibit['sec_pwd'])))
-				{
-					$this->protected = true;
-					$OBJ->page->exhibit['exhibit'] = $this->sec_password();
-					$OBJ->page->exhibit['lib_css'][] = "security.css";
-					return;
-				}
-			}
-			else
-			{
-				$this->protected = true;
-				$OBJ->page->exhibit['exhibit'] = $this->sec_password();
 				$OBJ->page->exhibit['lib_css'][] = "security.css";
 				return;
-			}
-		}
-		else
-		{
-			// built-in password check
-			// checks only the active page
-			if ($OBJ->vars->exhibit['pwd'] != '')
-			{
-				$this->cached = false;
-	
-				$page = 'ndxz_page_' . $OBJ->vars->exhibit['id'];
-			
-				if (isset($_POST['ndxz_pwd_sbmt']) && ($_POST['ndxz_hid'] == ''))
-				{
-					// it matches the password
-					if (hash_equals(md5((string) $_POST['ndxz_pwd']), md5((string) $OBJ->vars->exhibit['pwd'])))
-					{
-						// set the cookie for one day
-						setcookie($page, md5((string) $_POST['ndxz_pwd']), ndxz_auth_cookie_options(time()+3600*24));
-					
-						// do we need to do a redirect here then?
-						header('location:' . BASEURL . $OBJ->vars->exhibit['url']);
-					}
-					else // it does not
-					{
-						$this->protected = true;
-
-						$out = $this->password();
-						$out .= "<p>Incorrect.</p>\n";
-					
-						$OBJ->page->exhibit['exhibit'] = $out;
-						$OBJ->page->exhibit['lib_css'][] = "security.css";
-						return;
-					}
-				}
-				elseif (isset($_COOKIE[$page]))
-				{	
-					// it doesn't match the password
-					if (!hash_equals((string) $_COOKIE[$page], md5((string) $OBJ->vars->exhibit['pwd'])))
-					{
-						$this->protected = true;
-						$OBJ->page->exhibit['exhibit'] = $this->password();
-						$OBJ->page->exhibit['lib_css'][] = "security.css";
-						return;
-					}
-				}
-				else
-				{
-					$this->protected = true;
-					$OBJ->page->exhibit['exhibit'] = $this->password();
-					$OBJ->page->exhibit['lib_css'][] = "security.css";
-					return;
-				}
 			}
 		}
 	}
@@ -505,108 +419,102 @@ class Page
 			return;
 		}
 		
-		// what about section passwords?
+		// the password of the section first, then the one of the page itself: a page with its
+		// own password in a section with one needs both
 		if ($OBJ->vars->exhibit['sec_pwd'] != '')
 		{
-			$this->cached = false;
-	
-			$page = 'ndxz_sec_' . $OBJ->vars->exhibit['secid'];
+			$out = $this->password_gate('ndxz_sec_' . $OBJ->vars->exhibit['secid'], (string) $OBJ->vars->exhibit['sec_pwd'], 
+				'ndxz_sec_pwd', 'ndxz_sec_pwd_sbmt', 'sec_password');
 			
-			if (isset($_POST['ndxz_sec_pwd_sbmt']) && ($_POST['ndxz_hid'] == ''))
-			{
-				// it matches the password
-				if (hash_equals(md5((string) $_POST['ndxz_sec_pwd']), md5((string) $OBJ->vars->exhibit['sec_pwd'])))
-				{
-					// set the cookie for one day
-					//setcookie($page, md5($_POST['ndxz_pwd']), time()+3600*24, $OBJ->vars->exhibit['url']);
-					
-					// is this bad?
-					setcookie($page, md5((string) $_POST['ndxz_sec_pwd']), ndxz_auth_cookie_options(time()+3600*24));
-					
-					// do we need to do a redirect here then?
-					header('location:' . BASEURL . ndxz_rewriter($OBJ->vars->exhibit['url']));
-					exit;
-				}
-				else // it does not
-				{
-					$this->protected = true;
-
-					$out = $this->sec_password();
-					$out .= "<p>Incorrect.</p>\n";
-					
-					$OBJ->page->exhibit['exhibit'] = $out;
-					return $OBJ->page->exhibit['exhibit'];
-				}
-			}
-			elseif (isset($_COOKIE[$page]))
-			{	
-				// it doesn't match the password
-				if (!hash_equals((string) $_COOKIE[$page], md5((string) $OBJ->vars->exhibit['sec_pwd'])))
-				{
-					$this->protected = true;
-					$OBJ->page->exhibit['exhibit'] = $this->sec_password();
-					return $OBJ->page->exhibit['exhibit'];
-				}
-			}
-			else
-			{
-				$this->protected = true;
-				$OBJ->page->exhibit['exhibit'] = $this->sec_password();
-				return $OBJ->page->exhibit['exhibit'];
-			}
+			if ($out !== null) return $out;
 		}
-		else
-		{
-		// built-in password check
-		// checks only the active page
+		
 		if ($OBJ->vars->exhibit['pwd'] != '')
 		{
-			$this->cached = false;
-	
-			$page = 'ndxz_page_' . $OBJ->vars->exhibit['id'];
+			$out = $this->password_gate('ndxz_page_' . $OBJ->vars->exhibit['id'], (string) $OBJ->vars->exhibit['pwd'], 
+				'ndxz_pwd', 'ndxz_pwd_sbmt', 'password');
 			
-			if (isset($_POST['ndxz_pwd_sbmt']) && ($_POST['ndxz_hid'] == ''))
-			{
-				// it matches the password
-				if (hash_equals(md5((string) $_POST['ndxz_pwd']), md5((string) $OBJ->vars->exhibit['pwd'])))
-				{
-					// set the cookie for one day
-					//setcookie($page, md5($_POST['ndxz_pwd']), time()+3600*24, $OBJ->vars->exhibit['url']);
-					
-					// is this bad?
-					setcookie($page, md5((string) $_POST['ndxz_pwd']), ndxz_auth_cookie_options(time()+3600*24));
-					
-					// do we need to do a redirect here then?
-					header('location:' . BASEURL . ndxz_rewriter($OBJ->vars->exhibit['url']));
-					exit;
-				}
-				else // it does not
-				{
-					$out = $this->password();
-					$out .= "<p>Incorrect.</p>\n";
-					
-					$OBJ->page->exhibit['exhibit'] = $out;
-					return $OBJ->page->exhibit['exhibit'];
-				}
-			}
-			elseif (isset($_COOKIE[$page]))
-			{	
-				// it doesn't match the password
-				if (!hash_equals((string) $_COOKIE[$page], md5((string) $OBJ->vars->exhibit['pwd'])))
-				{
-					$this->protected = true;
-					$OBJ->page->exhibit['exhibit'] = $this->password();
-					return $OBJ->page->exhibit['exhibit'];
-				}
-			}
-			else
+			if ($out !== null) return $out;
+		}
+	}
+	
+	
+	/**
+	* One password gate (of a section or of a page)
+	*
+	* The cookie that opens it holds a value made with the secret of the installation, not
+	* the password or a hash of it, and the failed attempts are counted in the database.
+	*
+	* @param string $cookie  name of the cookie
+	* @param string $secret  the password
+	* @param string $field   name of the input with the password
+	* @param string $submit  name of the submit button
+	* @param string $form    method that shows the form
+	* @return mixed null when the visitor is in, the html of the form otherwise
+	*/
+	public function password_gate($cookie, $secret, $field, $submit, $form)
+	{
+		$OBJ =& get_instance();
+		
+		$this->cached = false;
+		
+		// one answer for each request (init_page and password_protect both ask)
+		if (array_key_exists($cookie, $this->gate_done)) return $this->gate_done[$cookie];
+		
+		$this->gate_done[$cookie] = $this->password_gate_check($cookie, $secret, $field, $submit, $form);
+		
+		return $this->gate_done[$cookie];
+	}
+	
+	public $gate_done = array();
+	
+	public function password_gate_check($cookie, $secret, $field, $submit, $form)
+	{
+		$OBJ =& get_instance();
+		
+		$token = ndxz_access_token($cookie, $secret);
+		$keys = ndxz_attempt_keys('gate', $cookie);
+		
+		if (isset($_POST[$submit]) && (!isset($_POST['ndxz_hid']) || ($_POST['ndxz_hid'] == '')))
+		{
+			// too many wrong passwords: not even a right one
+			if (ndxz_attempts_exceeded($keys, array(30, 10)))
 			{
 				$this->protected = true;
-				$OBJ->page->exhibit['exhibit'] = $this->password();
+				$OBJ->page->exhibit['exhibit'] = $this->$form() . "<p>Too many attempts. Please try again later.</p>\n";
 				return $OBJ->page->exhibit['exhibit'];
 			}
+			
+			$posted = (isset($_POST[$field])) ? (string) $_POST[$field] : '';
+			
+			// it matches the password
+			if (hash_equals(md5($secret), md5($posted)))
+			{
+				// the cookie is good for one day
+				setcookie($cookie, $token, ndxz_auth_cookie_options(time()+3600*24));
+				
+				// do we need to do a redirect here then?
+				header('location:' . BASEURL . ndxz_rewriter($OBJ->vars->exhibit['url']));
+				exit;
+			}
+			
+			// it does not
+			ndxz_attempts_add($keys);
+			
+			$this->protected = true;
+			$OBJ->page->exhibit['exhibit'] = $this->$form() . "<p>Incorrect.</p>\n";
+			return $OBJ->page->exhibit['exhibit'];
 		}
+		
+		if (isset($_COOKIE[$cookie]) && is_string($_COOKIE[$cookie]) && hash_equals($token, $_COOKIE[$cookie]))
+		{
+			// in
+			return null;
 		}
+		
+		$this->protected = true;
+		$OBJ->page->exhibit['exhibit'] = $this->$form();
+		return $OBJ->page->exhibit['exhibit'];
 	}
 	
 	

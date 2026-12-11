@@ -15,6 +15,9 @@ $OBJ->assign_core_front();
 $OBJ->vars->default = $default;
 $OBJ->hook->load_hooks_front();
 
+// the password of the whole site covers these requests too
+if ($OBJ->hook->registered_hook('site_protect')) $OBJ->hook->do_action('site_protect');
+
 // we need to make an url adjustment here
 $OBJ->baseurl = str_replace('/ndxzsite/plugin', '', BASEURL);
 $OBJ->vars->exhibit['baseurl'] = str_replace('/ndxzsite/plugin', '', BASEURL);
